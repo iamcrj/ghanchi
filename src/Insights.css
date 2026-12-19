@@ -1,0 +1,43 @@
+.hero,.panel-title,.comparison,.subtotal { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.hero img { flex-shrink:0 }
+.total dl { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:20px 0 0; border-top:1px solid #cfc9f6; padding-top:18px }
+.total dt { color:#504a80; font-size:13px }
+.total dd { margin:2px 0 0; font-size:17px; font-weight:650; letter-spacing:-.025em }
+.panel-title,.comparison { flex-wrap:wrap; margin-bottom:12px }
+.switches { display:flex; background:#f2f3fa; border-radius:10px; padding:3px; max-width:100% }
+.switches button { font-size:12px; height:34px; padding:0 10px; background:none; border:0; border-radius:8px }
+.switches button[aria-pressed=true] { background:white; color:#5247d5; box-shadow:0 1px 4px #3230521a; font-weight:600 }
+button.ranking { display:grid; grid-template-columns:1fr auto auto; gap:6px 10px; width:100%; height:auto; padding:8px 0; border:0; text-align:left; overflow-wrap:anywhere }
+.ranking span:nth-child(2) { font-size:12px; color:#636880 }
+.ranking b { color:#1c2039; font-variant-numeric:tabular-nums }
+.ranking i { display:block; height:5px; border-radius:6px }
+.ranking > i { grid-column:1/-1; background:#f0f1fa }
+.ranking:hover span:first-child { text-decoration:underline }
+button.expand { margin:8px auto 0; border:none; color:#5247d5; font-weight:600; height:36px }
+.list .expand { margin:12px auto }
+.trends { margin-top:20px }
+.chart { position:relative; overflow-x:auto; display:flex; padding:6px 0 10px; gap:4px; scrollbar-width:thin; scrollbar-color:#cdc9f2 transparent }
+.chart button { flex:1 0 58px; height:166px; padding:6px 0; flex-direction:column; justify-content:end; border:0; background:transparent; outline-offset:-2px; font-size:12px; white-space:nowrap }
+.chart b { font-weight:500; color:#646982 }
+.chart i { width:60%; max-width:48px; border-radius:7px 7px 2px 2px; background:#cecbfb; transition:height .25s }
+.chart .highlight i,.chart button:hover i { background:#6255eb }
+.chart .highlight,.chart .highlight b { color:#5043ce; font-weight:650 }
+.chart button:hover { background:#f7f7fe }
+.comparison,.subtotal { background:#f6f6ff; padding:12px 16px; color:#505573; font-size:13px; line-height:1.65; margin:8px 0 0; border-radius:12px }
+.comparison b,.subtotal b { color:#282847 }
+.comparison button,.subtotal button { flex:none; color:#5348cc; height:36px }
+.list .subtotal { border-radius:0; margin:0; flex-wrap:wrap }
+.list { scroll-margin-top:16px }
+@media(max-width:599px) {
+  .list .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .tools h2 { grid-column:1/-1 }
+  .list .tools select { max-width:100%; width:100%; text-overflow:ellipsis }
+  .list .search { min-width:0 }
+  .switches button { padding:0 7px }
+  .hero img { max-width:34% }
+}
+@media(min-width:800px) {
+  .trends { margin-top:22px; padding:24px 26px }
+  .total dd { font-size:20px }
+  .subtotal { padding-inline:26px }
+}

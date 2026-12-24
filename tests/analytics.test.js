@@ -4,7 +4,7 @@ import { breakdown, monthly, summarize, percent, transaction } from "../src/anal
 
 test("rounds each expense to paise and accounts for cashback separately", () => {
   const rows = [{ amount: 1.23, cashback: 0.31, payment: "Card" }, { amount: 0, payment: "Cash" }];
-  assert.deepEqual(summarize(rows), { spend: 123, cashback: 31, net: 92, count: 2 });
+  assert.deepEqual(summarize(rows), { spend: 123, cashback: 31, refunds: 0, net: 92, cashNet: 92, count: 2 });
   assert.equal(breakdown(rows, "payment")[0].name, "Card");
   assert.equal(percent(0, 0), "—");
 });

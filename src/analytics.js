@@ -7,24 +7,35 @@ export const dayOf = row => Number(row.date.slice(8));
 export function transaction(row) {
   const spend = Math.round(row.amount * 100);
   const cashback = Math.round((row.cashback ?? 0) * 100);
-  return { row, spend, cashback, net: spend - cashback, rate: spend ? cashback / spend : null };
+  const refunds = Math.round((row.refunds ?? 0) * 100);
+  return {
+    row,
+    spend,
+    cashback,
+    refunds,
+    net: spend - cashback,
+    cashNet: spend - cashback - refunds,
+    rate: spend ? cashback / spend : null,
+  };
 }
 
 export function summarize(rows) {
   let spend = 0;
   let cashback = 0;
+  let refunds = 0;
   for (const row of rows) {
     const amounts = transaction(row);
     spend += amounts.spend;
     cashback += amounts.cashback;
+    refunds += amounts.refunds;
   }
-  return { spend, cashback, net: spend - cashback, count: rows.length };
+  return { spend, cashback, refunds, net: spend - cashback, cashNet: spend - cashback - refunds, count: rows.length };
 }
 
 export function breakdown(rows, field) {
   const groups = new Map();
   for (const row of rows) {
-    const key = row[field];
+    const key = row[field] || "—";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }

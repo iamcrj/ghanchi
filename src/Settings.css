@@ -1,0 +1,79 @@
+.redesign-section-panel:has(.prefs) { padding:0; border:none; box-shadow:none; background:transparent }
+.redesign-more-panel:has(.prefs) .redesign-subtabs { background:var(--r-rule) }
+.prefs {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px;
+  font-size:14px; color:var(--r-ink); --pref-green:#08866c;
+}
+.dark .prefs { --pref-green:#65dcb7 }
+.pref-heading { grid-column:1/-1 }
+.prefs .pref-heading h2 { font-size:22px; margin:6px 0 }
+.prefs p,.pref-switch span span,.prefs dt { color:var(--muted); font-size:13px; line-height:1.55; margin:0 }
+.prefs .pref-group { padding:22px; border-radius:20px; background:var(--r-surface); border:1px solid var(--r-rule); box-shadow:0 4px 18px #24386a05 }
+.prefs h3 { display:flex; gap:11px; align-items:center; margin:0 0 20px; font-size:17px; letter-spacing:-.025em }
+.prefs svg { width:17px; height:17px; flex:none }
+.prefs h3 svg { width:36px; height:36px; border-radius:12px; padding:8px; background:var(--r-soft); color:var(--r-purple) }
+.pref-shield h3 svg { color:var(--pref-green); background:#12b8831c }
+.pref-storage h3 svg { color:#438deb; background:#438deb1c }
+.pref-phone h3 svg { color:#e28a28; background:#e28a281c }
+.pref-bell { grid-column:1/-1; min-width:0; overflow-wrap:anywhere }
+.reminder-options { margin:16px 0; padding:16px 0; border-block:1px solid var(--r-rule) }
+.reminder-item,.reminder-preview { padding:14px; border-radius:14px; margin-top:12px; background:var(--r-bg) }
+.reminder-item .pref-actions,.reminder-form .pref-actions { margin:0 }
+.reminder-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-top:16px }
+.reminder-form label { display:grid; gap:6px; font-weight:600; font-size:13px; min-width:0 }
+.prefs .reminder-form :is(select,input) { appearance:none; field-sizing:fixed; width:100%; max-width:100%; min-width:0; height:46px; font-size:16px; font-weight:400; color:var(--r-ink); background:var(--r-bg); border:1px solid var(--r-rule); border-radius:11px; padding:0 10px }
+.prefs .reminder-form select { padding-right:30px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 5 5-5' fill='none' stroke='%238287a1' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-size:18px; background-position:right 9px center }
+.prefs .reminder-form select:focus-visible { outline:2px solid var(--r-purple) }
+.reminder-form .pref-actions,.reminder-preview { grid-column:1/-1 }
+.reminder-preview { margin:0 }
+.reminder-preview p,.reminder-banner p { white-space:pre-line; line-height:1.65; overflow-wrap:anywhere }
+.prefs .pref-bell button,.reminder-banner button { min-height:44px }
+.reminder-banner button { color:var(--r-purple); background:var(--r-soft); border:0 }
+.prefs button { border:1px solid var(--r-rule); color:var(--r-ink); background:var(--r-surface); justify-content:center; font-weight:600; height:auto; min-height:42px; padding:10px 14px }
+.prefs button:hover { border-color:var(--r-purple) }
+.prefs :is(input,button,summary):focus-visible { outline:3px solid var(--r-purple); outline-offset:3px }
+.pref-themes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px }
+.prefs .pref-themes button { display:grid; grid-template-columns:100%; gap:10px; padding:6px 6px 10px; border-radius:14px }
+.prefs .pref-themes button[aria-pressed=true] { box-shadow:0 0 0 1px var(--r-purple); border-color:var(--r-purple); background:var(--r-soft); color:var(--r-purple) }
+.pref-themes button span:last-child { display:flex; gap:6px; justify-content:center; align-items:center }
+.pref-preview { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 2fr; height:80px; gap:6px; background:#ebedf6; border-radius:9px; padding:10px }
+.pref-preview i { border-radius:5px; background:white }
+.pref-preview i:first-child { grid-column:1/-1 }
+.pref-preview i:nth-child(2) { background:linear-gradient(120deg,#5a48d8,#9783fc) }
+.preview-moon .pref-preview { background:#15172b }
+.preview-moon .pref-preview i:not(:nth-child(2)) { background:#363954 }
+.preview-system .pref-preview { background:linear-gradient(90deg,#ebedf6 50%,#15172b 50%) }
+.preview-system i:first-child { background:linear-gradient(90deg,white 50%,#363954 50%) }
+.preview-system i:last-child { background:#363954 }
+.pref-switch { display:flex; align-items:center; justify-content:space-between; gap:20px; cursor:pointer; padding-bottom:14px }
+.pref-switch + .pref-switch { padding-top:14px; border-top:1px solid var(--r-rule) }
+.pref-sun .pref-switch { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--r-rule) }
+.pref-switch span span { display:block; margin-top:3px }
+.pref-switch input { flex:none; appearance:none; width:44px; height:26px; padding:3px; margin:0; border-radius:20px; background:#858ba2; cursor:pointer }
+.pref-switch input:checked { background:#6152dc }
+.pref-switch input::before { display:block; content:""; background:white; width:20px; height:20px; border-radius:50%; box-shadow:0 1px 3px #0002 }
+.pref-switch input:checked::before { transform:translateX(18px) }
+.prefs dl { margin:0 }
+.prefs dl div { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--r-rule) }
+.prefs dd { margin:0; text-align:right; font-weight:600; font-size:13px }
+.pref-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px }
+.pref-actions button { flex:1 0 auto }
+.prefs button.pref-primary { background:#5748d6; color:white; border-color:transparent }
+.prefs button.pref-danger { color:var(--warn); background:#ed57570e }
+.prefs :is(.pref-confirm,details,[role=status],.pref-phone button) { margin-top:16px }
+.prefs details { background:var(--r-bg); border-radius:12px; padding:14px }
+.prefs summary { color:var(--r-purple); cursor:pointer; font-weight:600 }
+.prefs details p { margin-top:12px }
+@media(max-width:800px) {
+  .prefs { grid-template-columns:minmax(0,1fr); gap:12px }
+  .prefs .pref-group { padding:16px }
+}
+@media(max-width:440px) {
+  .pref-themes { gap:6px }
+  .prefs .pref-themes button { font-size:12px; padding-inline:3px }
+  .pref-themes button span:last-child { gap:3px }
+  .pref-preview { height:60px; padding:6px; gap:4px }
+  .prefs dl div { flex-wrap:wrap }
+  .prefs dd { margin-left:auto }
+  .redesign-more-panel:has(.prefs) .redesign-subtabs button { padding-inline:4px }
+}

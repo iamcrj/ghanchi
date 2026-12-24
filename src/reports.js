@@ -52,6 +52,16 @@ export function calendar(rows, start, end) {
 }
 
 export function recurring(rows, asOf) {
+  return paymentPatterns(rows, asOf).active;
+}
+
+function regularWindow(entries) {
+  if (entries.length !== 3 || new Set(entries.map(monthOf)).size !== 3) return null;
+  const days = entries.map(dayOf).sort((a,b) => a-b);
+  return days[2] - days[0] <= 10 ? days[1] : null;
+}
+
+export function paymentPatterns(rows, asOf) {
   const groups = new Map();
   for (const row of rows) {
     if (!row.amount || row.date > asOf) continue;
@@ -59,40 +69,45 @@ export function recurring(rows, asOf) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }
-  const results = [];
+  const active = [], review = [];
   const month = asOf.slice(0, 7);
   for (const entries of groups.values()) {
-    const last = entries[0];
+    const history = entries.sort((a,b) => b.date.localeCompare(a.date));
+    const last = history[0];
     const latest = monthOf(last);
-    if (latest < shiftMonth(month, -1)) continue;
-    const recent = entries.filter(row => monthOf(row) >= shiftMonth(latest, -2));
-    if (recent.length !== 3 || new Set(recent.map(monthOf)).size !== 3) continue;
-    const days = recent.map(dayOf).sort((a, b) => a - b);
-    if (days[2] - days[0] > 10) continue;
+    const windowEnding = end => {
+      const start = shiftMonth(end, -2);
+      return history.filter(r => monthOf(r) >= start && monthOf(r) <= end);
+    };
+    const recent = windowEnding(latest);
+    const typicalDay = regularWindow(recent);
+    const scheduled = typicalDay && latest >= shiftMonth(month, -1);
+    if (!scheduled) {
+      // Interrupted runs are useful for review, but never forecast a charge.
+      const lastSix = history.filter(r => monthOf(r) >= shiftMonth(month, -5));
+      if (lastSix.length < 3 || new Set(lastSix.map(monthOf)).size !== lastSix.length) continue;
+      if (![1,2,3].some(n => regularWindow(windowEnding(shiftMonth(month, -n))))) continue;
+    }
     const next = shiftMonth(latest, 1);
     const amount = transaction(last).spend;
-    const prior = transaction(recent[1]).spend;
-    results.push({ name: last.description, category: last.category, amount, change: amount - prior,
-      fixed: recent.every(row => transaction(row).spend === amount),
-      due: next + "-" + pad(Math.min(days[1], daysIn(next))) });
+    const prior = transaction(history[1]).spend;
+    const firstMonth = monthOf(history.at(-1));
+    const missingMonths = [];
+    const end = scheduled || latest === month ? latest : shiftMonth(month, -1);
+    for (let cursor = firstMonth; cursor <= end; cursor = shiftMonth(cursor, 1)) {
+      if (!history.some(row => monthOf(row) === cursor)) missingMonths.push(cursor);
+    }
+    const bill = { name: last.description, category: last.category, amount, change: amount - prior, history, missingMonths };
+    if (scheduled) {
+      active.push({ ...bill, fixed: recent.every(row => transaction(row).spend === amount),
+        due: next + "-" + pad(Math.min(typicalDay, daysIn(next))) });
+    } else if (missingMonths.some(m => m >= shiftMonth(month, -2))) review.push(bill);
   }
-  return results.sort((a, b) => a.due.localeCompare(b.due));
+  return { active: active.sort((a,b) => a.due.localeCompare(b.due)), review };
 }
 
 export function budgetStats(spend, limit, elapsed, days) {
   const remaining = limit - spend;
   return { remaining, daily: elapsed < days ? Math.max(0, remaining) / (days - elapsed) : null,
     projected: elapsed ? Math.round(spend / elapsed * days) : null };
-}
-
-export function csv(items) {
-  const escape = value => {
-    const text = String(value);
-    const safe = typeof value === "string" && /^\s*[=+@-]/.test(text) ? "'" + text : text;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  };
-  return ["Date,Description,Category,Payment,Amount INR,Cashback INR,Cashback %,Net INR",
-    ...items.map(({ row, spend, cashback, rate, net }) =>
-      [row.date, row.description, row.category, row.payment, spend / 100, cashback / 100,
-        rate === null ? "" : (rate * 100).toFixed(2), net / 100].map(escape).join(","))].join("\r\n");
 }

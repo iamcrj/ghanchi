@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { budgetStats, calendar, compareRange, comparison, csv, recurring } from "../src/reports.js";
-import { transaction } from "../src/analytics.js";
+import { budgetStats, calendar, compareRange, comparison, recurring, paymentPatterns } from "../src/reports.js";
 
 const row = (date,amount = 100) => ({ date, amount, description: "Service", category: "Bills", payment: "Card" });
 
@@ -28,17 +27,29 @@ test("monthly estimates clamp the expected day and exclude repeat orders", () =>
   assert.equal(recurring(entries,"2026-04-01").length,0);
 });
 
+test("interrupted patterns are separate from estimates and include skipped months", () => {
+  const history = ["2026-07-06","2026-08-05","2026-09-05","2026-10-06"].map(d => row(d));
+  const {active,review} = paymentPatterns(history,"2026-12-21");
+  assert.equal(active.length,0);
+  assert.deepEqual(review[0].missingMonths,["2026-11"]);
+  assert.equal(review[0].history[0].date,"2026-10-06");
+  assert.equal(paymentPatterns([...history,row("2026-12-06")],"2026-12-21").review.length,1);
+  assert.equal(paymentPatterns([...history,row("2026-09-02")],"2026-12-21").review.length,0);
+});
+
+test("active schedules retain earlier gaps and handle year rollover", () => {
+  const history = ["2026-08-01","2026-10-01","2026-11-01","2026-12-01"].map(d => row(d));
+  const {active,review} = paymentPatterns(history,"2026-12-21");
+  assert.equal(active[0].due,"2027-01-01");
+  assert.deepEqual(active[0].missingMonths,["2026-09"]);
+  assert.equal(active[0].fixed,true);
+  assert.equal(review.length,0);
+});
+
 test("budgets estimate and avoid negative daily allowances", () => {
   assert.deepEqual(budgetStats(100,500,10,30),{ remaining:400, daily:20, projected:300 });
   assert.equal(budgetStats(800,500,10,30).daily,0);
   assert.equal(budgetStats(800,500,30,30).daily,null);
-});
-
-test("CSV quotes formulas, quotes, commas and preserves net amount", () => {
-  const item = transaction({...row("2026-12-01"),description:'=A1,"x"',cashback:5});
-  const output = csv([item]);
-  assert.ok(output.includes(`"'=A1,""x"""`));
-  assert.ok(output.endsWith('"5.00","95"'));
 });
 
 test("custom range compares the previous equal number of calendar days", () => {

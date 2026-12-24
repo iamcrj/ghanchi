@@ -3,6 +3,14 @@ const version = prefix + "BUILD_ID";
 const files = ["BUILD_FILES"];
 const urls = new Set(files.map(path => new URL(path, self.registration.scope).href));
 
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then(windows => {
+    const app = windows.find(client => client.url.startsWith(self.registration.scope));
+    return app ? app.focus() : self.clients.openWindow(self.registration.scope);
+  }));
+});
+
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(files)));
 });

@@ -2,20 +2,41 @@
 
 Mobile-first, read-only expense dashboard built with React and Vite. Uses INR and shows all dates by default. The month picker updates the summary and list. Search, category and payment filters narrow the list and update its subtotals.
 
+The dashboard uses the current API fields directly. It adds merchant, subcategory and refund-aware details, with filterable category, subcategory, merchant, payment source and free-text search. It also provides monthly bars, category and subcategory breakdowns, payment rewards, a transaction audit list and transaction detail panels. The default transaction list shows the latest 30 calendar days. Adding a search or filter expands the list to matching history across the complete API response. Aggregates and the Analytics, Cards and More sections always use the complete response.
+
 ## Exploring expenses
 
-- Select a month on the chart to update the overview. Switch between spending, cashback and net spend (expenses minus cashback). The latest month compares through the last recorded day with the same period of the previous month. Missing comparison data is omitted.
-- Switch the breakdown between categories and payment sources. Select a row to see matching expenses. Category percentages show share of total spend. Payment rows show cashback earned.
-- Filter by cashback and sort by date, amount, cashback, cashback rate or net spend. Each amount includes cashback details and net spend beneath it. Zero-amount expenses show a dash for the rate. Filtered rates use total cashback divided by total spend. The list displays 25 more results at a time. Totals include all matching expenses.
+Enable **More → Settings → Always show current month** to default to the newest month with transactions. Overview, Pivot and Analytics share a period, while Cards and Transactions each have an independent period. Manual selections including All time override the default until reload or a change to the setting. Recurring and Year recap keep their full history.
+
+- The Overview chart shows up to six calendar months ending in the selected month, or the latest recorded month for All time. Switch between Gross, Net and Cashback. Year recap opens the year of the chart’s final month.
+- Use Show more to expand category, payment source, subcategory and cashback breakdowns. Cashback percentages show the share of total cashback. Select a transaction to expand its details inline. Free-text search is available in Transactions and Pivot.
+- Open **More → Advanced reports** to group filtered expenses by any combination of date, month, year, category, subcategory, merchant, payment source and notes. Remove fields with ×, swap axes or reset to category by month. Cashback rates use total cashback divided by total spend.
 - Run `node --test` to check the calculations.
+
+## Transactions
+
+- Search notes, categories, merchants and sources. Smart search uses local keyword rules. Relative months use the latest transaction date.
+- Use Filters for inclusive date and amount ranges and multi-select categories, subcategories, merchants and payment sources. Saved filters include your search text and stay in this browser. Reset returns to all history.
+- Alerts compare purchases with category medians and flag monthly increases of at least 25%. Lifestyle groups expenses by label. Timeline highlights months with the highest spend and cashback.
+- Cashback estimates use observed rates from at least three purchases per card and exclude refunded transactions. They cannot account for future offers, eligibility or reward caps.
+- Subscriptions shows charges and recent payment patterns. Mark usage manually. Review labels are saved locally and do not cancel or change a subscription.
+
+## Expense data model
+
+The API response is normalized to `date`, `amount`, `type`, `subType`, `source`, `merchant`, `notes`, `cashback` and `refunds`. Dates in `DD-MMM-YYYY` format are converted to ISO calendar dates without applying the browser's local timezone. Merchant and notes are shown separately when both are present.
+
+Gross spend is the sum of `amount`. Net spend is `amount - cashback - refunds`. A refund record is preserved even when it exceeds its transaction's cashback or represents a partial return.
 
 ## Dashboard sections
 
-- **Analytics** compares recorded spending with the preceding month. A custom date range uses the preceding equal number of days where history is available. The calendar covers a full month and links to individual days. Empty dates within the recorded history count as no-spend days. Merchant comparisons group matching descriptions, so different spellings remain separate.
-- **Cards** ranks payment sources. Choose a source for monthly trends and select a category to see matching expenses. Rates are calculated from total cashback divided by total gross spending.
-- **Expenses** exports all matching transactions in the current sort order as CSV, including rows beyond the first 25. The eye button hides monetary values and disables export. Privacy mode does not restrict API access.
-- **More** includes device-local monthly budgets, recurring estimates, annual summaries and settings. Budget projections use gross spending through the most recent recorded date. A recurring estimate needs one positive charge per month for three consecutive months with matching category and note and a maximum ten-day spread in payment dates. Estimates use the last amount and median payment day. Annual cost assumes twelve similar payments.
-- **Settings** under More includes dark mode and installation instructions. Run `npm run build` followed by `npm run preview` to test the installable version locally. On HTTPS or localhost the service worker caches the app files. Offline expenses require a previously loaded, unexpired cache. The refresh info button shows the last successful fetch time.
+- **More → Year recap** covers the selected calendar year regardless of the default month. Net spend subtracts cashback and refunds. Monthly averages use gross spend across months with transactions. Choose a chart metric and a month to see details. Year-over-year comparisons use overlapping calendar dates and only months with records in both years.
+
+- **Analytics** shares month and spending filters with Overview. Its rolling 30-day, 90-day and custom periods are local to Analytics and compare against the preceding equal number of days. All time shows full totals and a separate latest-month comparison. Weekday averages include days without matching spend. Select calendar days or expand merchant rankings to see transactions. Merchant names take priority over notes and descriptions.
+- **Cards** has its own period and payment source selectors. Group activity by category, subcategory, merchant or month and expand a row for transactions. Compare sources by recorded cashback divided by gross spend, including purchases without rewards. The minimum transaction filter applies per source within each category or subcategory. Unspecified sources are excluded from the highlights and category rankings.
+- **Overview** shows transaction details on selection. Privacy mode under Settings masks amounts on screen. It does not restrict API access.
+- **More** includes recurring estimates, annual summaries and settings. A recurring estimate needs one positive charge per month for three consecutive months with matching category and note and a maximum ten-day spread in payment dates. Selecting an expected payment reveals all recorded past payments and highlights missing months for review. Estimates use the last amount and median payment day. Annual cost assumes twelve similar payments.
+- **More → Settings** offers Light, Dark and System themes. Hide when away switches on Hide amounts when the page becomes hidden. Turn off Hide amounts to reveal values again. Expense data shows the transaction count, last refresh and cache expiry. Clearing the cache removes the browser’s saved expense copy and preserves preferences. The current view stays available until reload.
+- **Installation** is available in Settings. Run `npm run build` followed by `npm run preview` to test the installable version locally. On HTTPS or localhost the service worker caches the app files. Offline expenses require a previously loaded, unexpired cache.
 
 ## Local preview
 

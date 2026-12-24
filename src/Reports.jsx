@@ -1,192 +1,288 @@
 import { useState } from "react";
-import { breakdown, dayOf, monthly, summarize, transaction } from "./analytics";
-import { calendar, compareRange, comparison, daysIn, monthLabel, pad } from "./reports";
-import { useMoney } from "./preferences";
-import { Trends } from "./Insights.jsx";
+import { breakdown, monthly, summarize, transaction } from "./analytics.js";
+import { daysIn, monthLabel, pad } from "./reports.js";
+import { between, comparisonWindows, dailyStats, merchantGroups, reportPeriod, spendingChanges } from "./insightStats.js";
+import { useMoney } from "./preferences.js";
+import TransactionIcon from "./TransactionIcon.jsx";
+import "./Analytics.css";
+export { Cards } from "./Cards.jsx";
 
-export function Tabs({ items, active, change }) {
-  return <div className="tabs">{items.map(item =>
-    <button key={item} aria-pressed={active === item} onClick={() => change(item)}>{item}</button>)}</div>;
+const icons = {
+  Insights:"M2 18l7-8 5 4 8-10m-7 0h7v7",
+  Calendar:"M3 5h18v16H3zM8 3v4m8-4v4M3 10h18M8 15h2m4 0h2",
+  Merchants:"M3 10l2-6h14l2 6M5 13v7h14v-7M3 10q3 5 6 0 3 5 6 0 3 5 6 0M10 20v-5h4v5",
+  Records:"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",
+  Bars:"M4 20V9m6 11V4m6 16v-7m5 7H2",
+  Compare:"M3 7h17l-4-4m5 14H4l4 4",
+  Mix:"M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z",
+};
+function Icon({name}) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
 }
+const date = iso => new Date(iso).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+const count = n => n + (n === 1 ? " transaction" : " transactions");
+const labels = {spend:"Gross spend",cashNet:"Net spend",cashback:"Cashback",count:"Transactions"};
+const week = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
-export function Stats({ items }) {
-  return <dl className="stats">{items.map(([label, value, detail]) =>
-    <div key={label}><dt>{label}</dt><dd>{value}</dd>{detail && <div>{detail}</div>}</div>)}</dl>;
-}
-
-function Choice({ label, values, value, change, display = x => x }) {
-  return <label className="choice">{label}
+function Choice({label,value,change,options}) {
+  return <label className="an-choice"><span>{label}</span>
     <select value={value} onChange={e => change(e.target.value)}>
-      {values.map(item => <option key={item} value={item}>{display(item)}</option>)}
+      {options.map(([key,text]) => <option key={key} value={key}>{text}</option>)}
     </select>
   </label>;
 }
 
-function Leaderboard({ rows, field, select }) {
-  const { format, percent } = useMoney();
-  const [order, setOrder] = useState("Spend");
-  const [limit, setLimit] = useState(10);
-  const merchant = field === "description";
-  const options = { Spend: "spend", Cashback: "cashback", Rate: "rate", Transactions: "count", Net: "net" };
-  const groups = breakdown(rows, field).map(g => ({ ...g, rate: g.spend ? g.cashback / g.spend : -Infinity }));
-  const key = options[order];
-  groups.sort((a, b) => b[key] - a[key]);
-  return <section className="board">
-    <div className="panel-title"><h2>{merchant ? "Merchants & notes" : field === "category" ? "Category performance" : "Payment performance"}</h2>
-      <Choice label="Rank by" values={Object.keys(options)} value={order} change={setOrder} /></div>
-    <p>{merchant ? "Grouped by transaction description. Select a name to compare merchants." : field === "category" ? "Select a category to view its expenses." : "Select a payment source to see its trends and categories."}</p>
-    <div className="score titles"><span>{merchant ? "Description" : field === "category" ? "Category" : "Payment"}</span><span>Spend</span><span>Cashback</span><span>Rate</span><span>Net</span>{merchant && <span>Average</span>}</div>
-    {groups.slice(0, limit).map(g => <button className="score" key={g.name} onClick={() => select(g.name)}>
-      <span>{g.name === "—" ? "Unspecified" : g.name} <small>{g.count}</small></span>
-      <span data-label="Spend">{format(g.spend)}</span>
-      <span data-label="Cashback">{format(g.cashback)}</span>
-      <span data-label="Rate">{percent(g.cashback, g.spend)}</span>
-      <span data-label="Net">{format(g.net)}</span>
-      {merchant && <span data-label="Average">{format(g.spend / g.count)}</span>}
-    </button>)}
-    {groups.length > limit && <button className="expand" onClick={() => setLimit(limit + 20)}>Show more</button>}
-  </section>;
+function Panel({title,icon,control,children}) {
+  return <div className="an-panel">
+    <div className="an-heading"><h3><Icon name={icon}/>{title}</h3>{control}</div>
+    {children}
+  </div>;
 }
 
-export function Cards({ expenses, rows, period, chooseMonth, drill }) {
-  const { format, percent } = useMoney();
-  const [card, setCard] = useState("");
-  const groups = breakdown(expenses, "payment");
-  const active = groups.find(g => g.name === card);
-  const eligible = groups.filter(g => g.name !== "—" && g.spend > 0);
-  const best = [...eligible].sort((a,b) => b.cashback / b.spend - a.cashback / a.spend)[0];
-  const most = eligible.sort((a,b) => b.cashback - a.cashback)[0];
-  const entries = expenses.filter(row => row.payment === card);
-  if (active) return <>
-    <section>
-      <div className="panel-title"><h2>{card === "—" ? "Unspecified" : card}</h2>
-        <button onClick={() => setCard("")}>All payments</button></div>
-      <Stats items={[["Spending",format(active.spend)], ["Cashback",format(active.cashback)],
-        ["Rate",percent(active.cashback,active.spend)], ["Net spend",format(active.net)]]}/>
-      <button onClick={() => drill("payment", card)}>View {active.count} transactions →</button>
-    </section>
-    <Trends rows={rows.filter(r => r.payment === card)} period={period} chooseMonth={chooseMonth} />
-    <Leaderboard rows={entries} field="category" select={name => drill("category", name, card)} />
-  </>;
-  return <>
-    {most?.cashback > 0 && <section className="accent"><Stats items={[
-      ["Most cashback",most.name,format(most.cashback)],["Highest rate",best.name,percent(best.cashback,best.spend)]
-    ]}/></section>}
-    <Leaderboard rows={expenses} field="payment" select={name => { setCard(name); window.scrollTo(0,0); }} />
-  </>;
+function Entries({rows}) {
+  const {format} = useMoney();
+  const [full,setFull] = useState(false);
+  return <div className="an-entries">
+    {(full ? rows : rows.slice(0,5)).map(row => {
+      const item = transaction(row);
+      return <div key={row.txnId} className="an-entry">
+        <TransactionIcon row={row} />
+        <div><strong>{row.merchant || row.description}</strong><span>{date(row.date)} · {row.subType || row.category} · {row.payment}</span></div>
+        <div><strong>{format(item.spend)}</strong><span>Net {format(item.cashNet)}</span></div>
+      </div>;
+    })}
+    {rows.length > 5 && <button className="an-more" onClick={() => setFull(!full)}>{full ? "Show less" : "Show all " + rows.length}</button>}
+  </div>;
 }
 
-function Merchants({ expenses, drill }) {
-  const { format } = useMoney();
-  const groups = breakdown(expenses,"description");
-  const [left, setLeft] = useState("Amazon Now");
-  const [right, setRight] = useState("Instamart");
-  const a = groups.find(g => g.name === left) ?? groups[0];
-  const b = groups.find(g => g.name === right && g !== a) ?? groups.find(g => g !== a);
-  const names = groups.map(g => g.name).sort();
-  return <>
-    <section>
-      <h2>Compare merchants</h2>
-      <div className="split">{[a,b].filter(Boolean).map((g,i) => <div key={i}>
-        <Choice label={i ? "Compare with" : "Merchant"} value={g.name} values={i ? names.filter(n => n !== a.name) : names}
-          change={i ? setRight : setLeft} />
-        <Stats items={[["Spend",format(g.spend)],["Transactions",g.count],["Average",format(g.spend/g.count)],["Cashback",format(g.cashback)]]}/>
-        <button onClick={() => drill("description",g.name)}>View expenses</button>
+function Summary({entries,days}) {
+  const {format,percent} = useMoney();
+  const totals = summarize(entries);
+  return <div className="an-summary">
+    {[
+      ["Gross spend",format(totals.spend),count(totals.count)],
+      ["Net spend",format(totals.cashNet),format(totals.refunds) + " refunded"],
+      ["Cashback",format(totals.cashback),percent(totals.cashback,totals.spend) + " effective rate"],
+      ["Daily average",format(Math.round(totals.spend / days)),days + (days === 1 ? " calendar day" : " calendar days")],
+    ].map(([label,value,note]) => <div key={label}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
+  </div>;
+}
+
+function PeriodChange({rows,window,allTime}) {
+  const {format,percent} = useMoney();
+  const [field,setField] = useState("category");
+  const [full,setFull] = useState(false);
+  const {start,end,previousStart,previousEnd,available} = window;
+  const current = between(rows,start,end), prior = between(rows,previousStart,previousEnd);
+  if (!available || !prior.length || !current.length) return <Panel title="Period comparison" icon="Compare">
+    <p>There isn’t enough matching history to compare these dates. Try a different period or clear the filters.</p>
+  </Panel>;
+  const after = summarize(current), before = summarize(prior);
+  const changes = spendingChanges(current,prior,field);
+  const show = (key,value) => key === "count" ? value : format(value);
+  const difference = after.count - before.count;
+  const averageBefore = Math.round(before.spend / before.count);
+  const averageAfter = Math.round(after.spend / after.count);
+  return <div className="an-grid">
+    <Panel title={allTime ? "Latest month vs previous" : "Period comparison"} icon="Compare">
+      <p>{date(start)} – {date(end)}<br/>vs {date(previousStart)} – {date(previousEnd)}</p>
+      <div className="an-observation">
+        <strong>{difference ? Math.abs(difference) + (difference > 0 ? " more " : " fewer ") +
+          (Math.abs(difference) === 1 ? "purchase" : "purchases") : "Same number of purchases"}</strong>
+        <span>Average purchase {averageBefore === averageAfter ? "held at " + format(averageAfter) :
+          (averageAfter > averageBefore ? "rose" : "fell") + " from " + format(averageBefore) + " to " + format(averageAfter)}.</span>
+      </div>
+      <div className="an-comparison">
+        {Object.entries(labels).map(([key,label]) => {
+          const delta = after[key] - before[key];
+          return <div key={key} className="an-line">
+            <div><strong>{label}</strong><span>{show(key,before[key])} → {show(key,after[key])}</span></div>
+            <b>{before[key] > 0 ? percent(delta,before[key]) : "—"}</b>
+          </div>;
+        })}
+      </div>
+    </Panel>
+    <Panel icon="Insights" title="What changed" control={<Choice label="Compare by" value={field} change={v => {setField(v);setFull(false);}}
+      options={[["category","Category"],["subType","Subcategory"],["payment","Payment source"]]}/>}>
+      <p>Largest changes in gross spend for the compared dates.</p>
+      {!changes.length && <p>Spending was unchanged.</p>}
+      {(full ? changes : changes.slice(0,4)).map(g => <div className="an-line" key={g.name}>
+        <div><strong>{g.name === "—" ? "Unspecified" : g.name}</strong><span>{format(g.previous)} → {format(g.spend)}</span></div>
+        <b className={g.change > 0 ? "an-up" : "an-down"}>{g.change > 0 ? "↑" : "↓"} {format(Math.abs(g.change))}</b>
+      </div>)}
+      {changes.length > 4 && <button className="an-more" onClick={() => setFull(!full)}>{full ? "Show less" : "Show all changes"}</button>}
+    </Panel>
+  </div>;
+}
+
+function Patterns({days,entries}) {
+  const {format,percent,hidden} = useMoney();
+  const {averages,weekday,weekend} = days;
+  const max = Math.max(...averages);
+  const top = breakdown(entries,"category")[0];
+  const totals = summarize(entries);
+  const firstHalf = summarize(entries.filter(row => Number(row.date.slice(8)) <= 15));
+  const largest = breakdown(entries,"date")[0];
+  const medianValues = entries.map(row => transaction(row).spend).sort((a,b) => a-b);
+  const mid = Math.floor(medianValues.length/2);
+  const median = Math.round((medianValues[mid]+medianValues[Math.floor((medianValues.length-1)/2)])/2);
+  const avg = value => value === null ? "—" : format(value);
+  return <div className="an-grid">
+    <Panel title="Spending by weekday" icon="Bars">
+      <p>Average per calendar day, including days without spend.</p>
+      <div className="an-week">{averages.map((value,i) => <div key={week[i]}>
+        <span><i style={{"--length":!hidden && max ? value/max*100+"%" : "0%"}} /></span>
+        {week[i]}<b>{avg(value)}</b>
       </div>)}</div>
-    </section>
-    <Leaderboard rows={expenses} field="description" select={name => { setLeft(name); window.scrollTo(0,0); }} />
-  </>;
+      <div className="an-pair"><div>Weekday average<strong>{avg(weekday)}</strong></div><div>Weekend average<strong>{avg(weekend)}</strong></div></div>
+    </Panel>
+    <Panel title="Spending patterns" icon="Mix">
+      {[
+        ["Top category",top.name,percent(top.spend,totals.spend)],
+        ["Peak day",date(largest.name),format(largest.spend)],
+        ["Typical purchase","Median of " + count(entries.length),format(median)],
+        ["Average purchase","Gross spend per transaction",format(Math.round(totals.spend/entries.length))],
+      ].map(([title,note,value]) => <div className="an-line" key={title}><div><strong>{title}</strong><span>{note}</span></div><b>{value}</b></div>)}
+      <div className="an-pair"><div>Days 1–15<strong>{format(firstHalf.spend)}</strong></div><div>Days 16–31<strong>{format(totals.spend-firstHalf.spend)}</strong></div></div>
+    </Panel>
+  </div>;
 }
 
-function Insights({ rows, expenses, month, asOf, range }) {
-  const { format, percent } = useMoney();
-  const { current, prior, limit, previous, increase } = range
-    ? compareRange(rows, range) : comparison(rows, month, asOf);
-  const currentLabel = range ? "Selected dates" : monthLabel(month);
-  const priorLabel = range ? "Previous period" : monthLabel(previous);
-  const delta = current.spend - prior.spend;
-  const biggest = expenses.map(transaction).sort((a,b) => b.spend - a.spend)[0];
-  const top = breakdown(expenses,"category")[0];
-  const total = summarize(expenses).spend;
-  const weekend = row => [0,6].includes(new Date(row.date).getUTCDay());
-  const first = row => dayOf(row) <= 15;
-  const sum = fn => format(summarize(expenses.filter(fn)).spend);
+function Calendar({entries,days,start,end}) {
+  const {format,hidden} = useMoney();
+  const [picked,setPicked] = useState("");
+  const [page,setPage] = useState("");
+  const months = [...new Set(days.days.map(d => d.date.slice(0,7)))].reverse();
+  const month = months.includes(page) ? page : months[0];
+  const visible = days.days.filter(d => d.date.startsWith(month));
+  const peak = Math.max(...visible.map(d => d.spend));
+  const selected = visible.find(d => d.date === picked) || visible.find(d => d.spend === peak);
+  const matches = entries.filter(row => row.date === selected.date);
+  const byDate = new Map(visible.map(d => [d.date,d.spend]));
+  return <div className="an-grid">
+    <Panel title="Daily spending" icon="Calendar" control={<Choice label="Month" value={month} change={m=>{setPage(m);setPicked("");}} options={months.map(m => [m,monthLabel(m)])}/>}>
+      <div className="an-heat">
+        {week.map(name => <span key={name}>{name}</span>)}
+        {Array.from({length:daysIn(month)},(_,i) => {
+          const key = month+"-"+pad(i+1);
+          const amount = byDate.get(key);
+          const level = !hidden && amount ? Math.ceil(4*Math.sqrt(amount/peak)) : 0;
+          return <button key={key} disabled={amount === undefined} aria-pressed={key === selected.date}
+            data-level={level} style={{gridColumnStart:i ? undefined : (new Date(key).getUTCDay()+6)%7+1}}
+            aria-label={date(key)+(amount === undefined ? "" : " · "+format(amount))} onClick={() => setPicked(key)}>{i+1}</button>;
+        })}
+      </div>
+      <p>Select a day to see its transactions. Darker tiles indicate higher gross spend.</p>
+      <div className="an-pair"><div>No-spend days<strong>{visible.filter(d=>!d.spend).length} of {visible.length}</strong></div><div>Highest day<strong>{format(peak)}</strong></div></div>
+      <p>Selected range · {date(start)} – {date(end)}</p>
+    </Panel>
+    <Panel title={date(selected.date)} icon="Bars">
+      <div className="an-line"><strong>{count(matches.length)}</strong><b>{format(selected.spend)}</b></div>
+      {matches.length ? <Entries key={selected.date} rows={matches}/> : <p>No transactions recorded for this day.</p>}
+    </Panel>
+  </div>;
+}
+
+function Merchants({entries}) {
+  const {format,percent} = useMoney();
+  const [left,setLeft] = useState("");
+  const [right,setRight] = useState("");
+  const [order,setOrder] = useState("spend");
+  const [full,setFull] = useState(false);
+  const groups = merchantGroups(entries);
+  const a = groups.find(g => g.name === left) || groups[0];
+  const b = groups.find(g => g !== a && g.name === right) || groups.find(g => g !== a);
+  const options = groups.map(g => [g.name,g.name]).sort(([x],[y]) => x.localeCompare(y));
+  const ranked = [...groups].sort((x,y) => y[order]-x[order]);
   return <>
-    <section className="accent">
-      <h2>{currentLabel} vs {priorLabel}</h2>
-      <p>{range ? "Previous dates · " + previous.join(" to ") : limit === 31 ? "Recorded monthly totals" : `Days 1–${limit} in each month`}</p>
-      {current.count && prior.count ? <>
-        <Stats items={[[currentLabel,format(current.spend)],[priorLabel,format(prior.spend)]]}/>
-        <ul>
-          <li>Spending {delta ? `${delta > 0 ? "rose" : "fell"} by ${format(Math.abs(delta))}${prior.spend ? " ("+percent(Math.abs(delta),prior.spend)+")" : ""}` : "was unchanged"}.</li>
-          {increase?.change > 0 && <li>{increase.name} had the largest increase, up {format(increase.change)}.</li>}
-          <li>Cashback went from {format(prior.cashback)} to {format(current.cashback)}{delta > 0 && current.cashback < prior.cashback ? " despite higher spending" : ""}.</li>
-        </ul></> : <p>No comparable spending history for this period.</p>}
-    </section>
-    <section><h2>Spending patterns</h2>
-      <p>Across the selected dates, {top.name} accounted for {percent(top.spend,total)} of spending.
-        {" "}The largest purchase was {biggest.row.description} at {format(biggest.spend)} ({percent(biggest.spend,total)}).</p>
-      <Stats items={[["Weekdays",sum(r => !weekend(r))],["Weekends",sum(weekend)],["Days 1–15",sum(first)],["Day 16 onward",sum(r => !first(r))]]}/>
-    </section>
+    <Panel icon="Compare" title="Compare merchants">
+      <p>Grouped by merchant. When the merchant is missing, the transaction description is used.</p>
+      <div className="an-grid">{[a,b].filter(Boolean).map((g,i) => <div className="an-merchant" key={i}>
+        <Choice label={i ? "Compare with" : "Merchant"} value={g.name} change={i ? setRight : name => {
+          if (name === b?.name) setRight(a.name);
+          setLeft(name);
+        }} options={options.filter(([name]) => !i || name !== a.name)} />
+        <div className="an-pair">
+          <div>Gross spend<strong>{format(g.spend)}</strong></div>
+          <div>Net spend<strong>{format(g.cashNet)}</strong></div>
+          <div>Cashback<strong>{format(g.cashback)}</strong></div>
+          <div>Cashback rate<strong>{percent(g.cashback,g.spend)}</strong></div>
+          <div>Average purchase<strong>{format(Math.round(g.spend/g.count))}</strong></div>
+          <div>Transactions<strong>{g.count}</strong></div>
+        </div>
+        <details key={g.name}><summary>View transactions</summary><Entries rows={g.entries}/></details>
+      </div>)}</div>
+    </Panel>
+    <Panel icon="Merchants" title="Merchant rankings" control={<Choice label="Rank by" value={order} change={setOrder} options={Object.entries({...labels,rate:"Cashback rate"})}/>}>
+      {(full ? ranked : ranked.slice(0,6)).map(g => <details key={g.name}>
+        <summary><span>{g.name}</span><b>{order === "rate" ? percent(g.cashback,g.spend) : order === "count" ? count(g.count) : format(g[order])}</b></summary>
+        <Entries rows={g.entries}/>
+      </details>)}
+      {groups.length > 6 && <button className="an-more" onClick={() => setFull(!full)}>{full ? "Show less" : "Show all merchants"}</button>}
+    </Panel>
   </>;
 }
 
-function Calendar({ month, rows, months, chooseMonth, openDay }) {
-  const { format, hidden } = useMoney();
-  const start = month + "-01";
-  const end = month + "-" + daysIn(month);
-  const first = rows.at(-1).date > start ? rows.at(-1).date : start;
-  const last = rows[0].date < end ? rows[0].date : end;
-  const { days, quiet, peak } = calendar(rows, first, last);
-  const amounts = new Map(days.map(d => [d.date, d.spend]));
-  return <section>
-    <div className="panel-title"><h2>Daily spending</h2>
-      <Choice label="Month" values={months} value={month} change={chooseMonth} display={monthLabel} /></div>
-    <p>Darker days have higher spending. Select a date to see expenses.</p>
-    <div className="heat">
-      {["Mo","Tu","We","Th","Fr","Sa","Su"].map(day => <span key={day}>{day}</span>)}
-      {Array.from({length:daysIn(month)},(_,i) => {
-        const date = month + "-" + pad(i+1);
-        const amount = amounts.get(date);
-        const level = amount ? Math.ceil(4 * Math.sqrt(amount / peak.spend)) : 0;
-        return <button key={date} disabled={amount === undefined} data-level={level}
-          style={{gridColumnStart:i ? undefined : (new Date(start).getUTCDay()+6)%7+1}}
-          title={amount === undefined ? date : date+" · "+format(amount)} onClick={() => openDay(date)}>
-          {i+1}{!!amount && !hidden && <span>{format(amount)}</span>}
-        </button>;
-      })}
-    </div>
-    <Stats items={[["No-spend days",quiet],["Highest daily spend",format(peak.spend),peak.date]]}/>
-    <p>Only dates within the recorded history count. Days without entries are treated as zero.</p>
-  </section>;
+function Records({entries,days}) {
+  const {format} = useMoney();
+  const purchases = entries.map(transaction);
+  const months = monthly(entries);
+  const max = (list,key) => list.reduce((a,b) => a[key] >= b[key] ? a : b);
+  const largest = max(purchases,"spend"), reward = max(purchases,"cashback");
+  const high = max(months,"spend"), low = months.reduce((a,b) => a.spend <= b.spend ? a : b);
+  const best = max(months,"cashback");
+  const busy = max(breakdown(entries,"date"),"count");
+  const detail = item => (item.row.merchant || item.row.description)+" · "+date(item.row.date);
+  return <Panel title="Spending records" icon="Records">
+    <div className="an-records">{[
+      ["Largest purchase",format(largest.spend),detail(largest)],
+      ["Largest cashback",format(reward.cashback),reward.cashback ? detail(reward) : "No cashback recorded"],
+      ["Busiest day",count(busy.count),date(busy.name)],
+      ["Highest spend",format(high.spend),monthLabel(high.month)],
+      ["Lowest spend",format(low.spend),monthLabel(low.month)],
+      ["Best cashback month",format(best.cashback),best.cashback ? monthLabel(best.month) : "No cashback recorded"],
+      ["No-spend days",days.quiet,"Across the selected dates"],
+      ["Longest no-spend streak",days.longest + (days.longest === 1 ? " day" : " days"),"Consecutive days"],
+    ].map(([title,value,note]) => <div key={title}><span>{title}</span><strong>{value}</strong><span>{note}</span></div>)}</div>
+    <p>Monthly records include partial months with activity. No-spend days have no matching spend within the selected dates.</p>
+  </Panel>;
 }
 
-export function Records({ expenses }) {
-  const { format } = useMoney();
-  const months = monthly(expenses);
-  const entries = expenses.map(transaction);
-  const largest = entries.reduce((a,b) => a.spend >= b.spend ? a : b);
-  const reward = entries.reduce((a,b) => a.cashback >= b.cashback ? a : b);
-  const high = months.reduce((a,b) => a.spend >= b.spend ? a : b);
-  const low = months.reduce((a,b) => a.spend <= b.spend ? a : b);
-  const best = months.reduce((a,b) => a.cashback >= b.cashback ? a : b);
-  const {longest} = calendar(expenses, expenses.at(-1).date, expenses[0].date);
-  return <section><h2>Spending records</h2>
-    <Stats items={[["Largest purchase",format(largest.spend),largest.row.description+" · "+largest.row.date],
-      ["Highest cashback",format(reward.cashback),reward.row.description+" · "+reward.row.date],
-      ["Most spent",format(high.spend),monthLabel(high.month)],["Least spent",format(low.spend),monthLabel(low.month)],
-      ["Best cashback month",format(best.cashback),monthLabel(best.month)],["Longest no-spend streak",longest+" days"]]}/>
-    <p>Records cover the selected entries, including partial months. Gaps between expenses count as no-spend days.</p>
-  </section>;
-}
-
-export function Analytics(props) {
+export function Analytics({rows,months,period,chooseMonth,filters,clear,first,last}) {
   const [view,setView] = useState("Insights");
-  return <>
-    <Tabs items={["Insights","Calendar","Merchants","Records"]} active={view} change={setView}/>
-    {view === "Insights" && <Insights {...props}/>}
-    {view === "Calendar" && <Calendar {...props}/>}
-    {view === "Merchants" && <Merchants {...props}/>}
-    {view === "Records" && <Records {...props}/>}
-  </>;
+  const [mode,setMode] = useState("");
+  const [custom,setCustom] = useState([first,last]);
+  const selected = mode || period;
+  const [start,end] = reportPeriod(selected,first,last,custom);
+  const valid = start && end && start >= first && end <= last && start <= end;
+  const entries = valid ? between(rows,start,end) : [];
+  const days = entries.length ? dailyStats(entries,start,end) : null;
+  const options = [["","All time"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom dates"],...months.map(m => [m,monthLabel(m)])];
+  function pick(value) {
+    if (["30","90","custom"].includes(value)) setMode(value);
+    else { setMode(""); chooseMonth(value); }
+  }
+  return <div className="an">
+    <div className="an-toolbar">
+      <div className="an-tabs">{["Insights","Calendar","Merchants","Records"].map(name =>
+        <button key={name} aria-pressed={view===name} onClick={() => setView(name)}><Icon name={name}/>{name}</button>)}</div>
+      <Choice label="Period" value={selected} change={pick} options={options}/>
+    </div>
+    {mode === "custom" && <div className="an-custom">{["From","To"].map((label,i) =>
+      <label key={label}>{label}<input type="date" value={custom[i]} min={first} max={last}
+        onChange={e=>setCustom(custom.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>}
+    {!!filters.length && <div className="an-applied">Overview filters · {filters.join(" / ")}<button onClick={clear}>Clear all</button></div>}
+    {!valid ? <p role="alert">Choose a start and end date between {date(first)} and {date(last)}, in order.</p> :
+      !days ? <p>No transactions match this period and filters.</p> : <>
+        <div className="an-dates">{date(start)} – {date(end)}</div>
+        <Summary entries={entries} days={days.days.length}/>
+        {view === "Insights" && <>
+          <PeriodChange rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>
+          <Patterns days={days} entries={entries}/>
+        </>}
+        {view === "Calendar" && <Calendar entries={entries} days={days} start={start} end={end}/>}
+        {view === "Merchants" && <Merchants entries={entries}/>}
+        {view === "Records" && <Records entries={entries} days={days}/>}
+      </>}
+  </div>;
 }

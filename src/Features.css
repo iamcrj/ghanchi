@@ -2,16 +2,7 @@
   --surface:#fff; --ink:#1c2039; --muted:#606680; --rule:#e2e5f1; --soft:#f5f6fd;
   --purple:#5247ce; --tint:#eceaff; --warn:#b83b36;
 }
-body { padding-bottom:calc(94px + env(safe-area-inset-bottom)) }
-nav {
-  position:fixed; inset:auto 0 0; display:flex; z-index:5; background:var(--surface); border-top:1px solid var(--rule);
-  padding:6px 1% calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -6px 24px #22255008;
-}
-nav a {
-  display:flex; flex:1; gap:5px; flex-direction:column; align-items:center; padding:8px 0;
-  font-size:11px; font-weight:550; color:var(--muted); text-decoration:none; border-radius:12px;
-}
-nav a[aria-current],nav a:hover,.tabs button[aria-pressed=true],.settings button[aria-pressed=true] {
+.tabs button[aria-pressed=true],.settings button[aria-pressed=true] {
   background:var(--tint); color:var(--purple); border-color:transparent;
 }
 .heading,.tabs,.range,.budget label,.bill { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
@@ -20,11 +11,11 @@ nav a[aria-current],nav a:hover,.tabs button[aria-pressed=true],.settings button
 .tabs button { flex:1; font-size:12px; padding-inline:6px; justify-content:center }
 .range label,.choice { display:grid; gap:4px; font-size:12px; color:var(--muted); min-width:0 }
 .range { align-items:end }
-.range input,section select:not(.control select),.budget input {
+.range input,section select:not(.control select, .redesign-select select),.budget input {
   background:var(--surface); color:var(--ink); border:1px solid var(--rule); border-radius:9px;
   padding:8px; height:40px; max-width:100%; font-size:14px; min-width:0;
 }
-section select:not(.control select) { appearance:auto; field-sizing:fixed }
+section select:not(.control select, .redesign-select select) { appearance:auto; field-sizing:fixed }
 .range input { width:142px }
 .range input:focus { outline:2px solid var(--purple) }
 main > section + section { margin-top:18px }
@@ -64,6 +55,11 @@ section.accent { background:linear-gradient(120deg,var(--tint),var(--surface)) }
 .budget progress { display:block; width:100%; accent-color:#6557df; height:12px; margin:10px 0 }
 .budget:has(.warning) progress { accent-color:#e2724d }
 .bill > div:last-child { text-align:right }
+.bill { width:100%; border:0; border-top:1px solid var(--rule); background:transparent; text-align:left; cursor:pointer }
+.bill:hover,.bill.selected { background:var(--soft) }
+.recurring-history { margin-top:17px; padding:14px; border-radius:12px; background:var(--soft) }
+.recurring-history .bill { padding:12px 0; }
+.recurring-missing { margin:8px 0; padding:10px; border-radius:8px; background:#fff0e8; color:var(--warn); font-size:12px; font-weight:600 }
 .budget > div,.bill div div { font-size:13px; color:var(--muted) }
 .budget .warning,.bill .warning { color:var(--warn) }
 .settings button,.settings h2 { margin-block:12px }
@@ -77,9 +73,6 @@ section.accent { background:linear-gradient(120deg,var(--tint),var(--surface)) }
   .split .stats { grid-template-columns:1fr 1fr }
 }
 @media(min-width:860px) {
-  body { padding-bottom:50px }
-  nav { position:static; background:none; box-shadow:none; border:0; margin-right:auto; gap:3px; padding:0 }
-  nav a { flex-direction:row; padding:10px; font-size:13px }
   .heat button { min-height:72px }
   .heat button span { display:inline }
 }

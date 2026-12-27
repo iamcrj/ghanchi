@@ -13,6 +13,8 @@ p { margin:12px auto 26px; font-size:15px; max-width:32ch }
 a { font-size:15px; min-height:52px; font-weight:600; text-decoration:none; border-radius:14px; color:#202124; background:white; border:1px solid #ced0df; box-shadow:0 2px 4px #20213c08 }
 a:hover { background:#f4f3ff; border-color:#9087ed }
 a:focus-visible { outline:3px solid #9184ff; outline-offset:3px }
+.denied .back { min-height:44px; margin-top:10px; background:none; border:0; color:inherit; box-shadow:none; font-size:14px }
+.denied .back:hover { text-decoration:underline }
 small { gap:6px; margin-top:22px; font-size:13px }
 @media(prefers-color-scheme:dark) {
   body { color:#f8f8ff; background:radial-gradient(ellipse at 45% 20%,#2f285e,transparent 70%),#121424 }

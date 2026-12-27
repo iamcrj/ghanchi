@@ -1,11 +1,12 @@
 import Transactions from "./Transactions.jsx";
+import SpendingInsights from "./SpendingInsights.jsx";
 import { useReminders } from "./useReminders.js";
 import { digest } from "./reminders.js";
 import Pivot from "./Pivot.jsx";
 import PreviewList from "./PreviewList.jsx";
 import TransactionIcon from "./TransactionIcon.jsx";
 import { useMemo, useState } from "react";
-import { breakdown, monthOf, summarize, transaction } from "./analytics.js";
+import { breakdown, monthOf, spendingOptions, summarize, transaction } from "./analytics.js";
 import { monthLabel, shiftMonth } from "./reports.js";
 import { useMoney, useSetting } from "./preferences.js";
 import { Analytics, Cards } from "./Reports.jsx";
@@ -32,6 +33,7 @@ function Icon({ name }) {
     pie: "M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z",
     overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     analytics: "M4 20V10h3v10zM11 20V4h3v16zM18 20V8h3v12z",
+    insights: "M9 18h6M10 22h4M9 15c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7M12 15v-5m-2-2 2 2 2-2",
     cards: "M2 5h20v14H2zM2 10h20M6 15h4",
     more: "M5 12h.5m6.5 0h.5m6.5 0h.5",
     transactions: "M4 6h16l-4-4M20 18H4l4 4M4 12h16",
@@ -50,6 +52,7 @@ function SummaryCard({ icon, title, amount, children }) {
 
 function Select({ label, value, onChange, options }) {
   return <label className="redesign-select"><span>{label}</span><select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
+    {value && !options.some(([key]) => key === value) && <option value={value} disabled>{value} · No matches</option>}
     {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
   </select></label>;
 }
@@ -85,15 +88,14 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
     saveLatestMonth(enabled);
     setMonth(null);
   }
-  const categories = useMemo(() => [...new Set(rows.map(row => row.category))].sort(), [rows]);
-  const subTypes = useMemo(() => [...new Set(rows.filter(row => !category || row.category === category).map(row => row.subType || "Unspecified"))].sort(), [rows, category]);
-  const merchants = useMemo(() => [...new Set(rows.map(row => row.merchant || "Unspecified"))].sort(), [rows]);
-  const payments = useMemo(() => [...new Set(rows.map(row => row.payment || "Unspecified"))].sort(), [rows]);
+  const options = useMemo(() =>
+    spendingOptions(rows, {month, category, subType, merchant, payment}, view === "Overview"),
+  [rows, view, month, category, subType, merchant, payment]);
   const matchingRows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return rows.filter(row => {
       const haystack = [row.description, row.notes, row.merchant, row.subType, row.category, row.payment].join(" ").toLowerCase();
-      return (!category || row.category === category) &&
+      return (!category || (row.category || "Unspecified") === category) &&
         (!subType || (row.subType || "Unspecified") === subType) &&
         (!merchant || (row.merchant || "Unspecified") === merchant) &&
         (!payment || (row.payment || "Unspecified") === payment) &&
@@ -124,11 +126,11 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
   const filters = <section className="redesign-filters">
         <div className="filter-title"><Icon name="filter" /><div><b>Explore your spending</b></div>{(month || category || subType || merchant || payment || query) && <button onClick={clear}>Clear all</button>}</div>
         <div className="filter-grid">
-          <Select label="Period" value={month} onChange={setMonth} options={[["", "All time"], ...months.map(item => [item, monthLabel(item)])]} />
-          <Select label="Category" value={category} onChange={value => { setCategory(value); setSubType(""); }} options={[["", "All categories"], ...categories.map(item => [item, item])]} />
-          <Select label="Subcategory" value={subType} onChange={setSubType} options={[["", "All"], ...subTypes.map(item => [item, item])]} />
-          <Select label="Payment source" value={payment} onChange={setPayment} options={[["", "All sources"], ...payments.map(item => [item, item])]} />
-          <Select label="Merchant" value={merchant} onChange={setMerchant} options={[["", "All merchants"], ...merchants.map(item => [item, item])]} />
+          <Select label="Period" value={month} onChange={setMonth} options={[["", "All time"], ...options.month.map(item => [item, monthLabel(item)])]} />
+          <Select label="Category" value={category} onChange={value => { setCategory(value); if (view !== "Overview") setSubType(""); }} options={[["", "All categories"], ...options.category.map(item => [item, item])]} />
+          <Select label="Subcategory" value={subType} onChange={setSubType} options={[["", "All"], ...options.subType.map(item => [item, item])]} />
+          <Select label="Payment source" value={payment} onChange={setPayment} options={[["", "All sources"], ...options.payment.map(item => [item, item])]} />
+          <Select label="Merchant" value={merchant} onChange={setMerchant} options={[["", "All merchants"], ...options.merchant.map(item => [item, item])]} />
           {view === "More" && <label className="redesign-search"><Icon name="search" /><input aria-label="Search transactions" placeholder="Search transactions, notes or merchants" value={query} onChange={e => setQuery(e.target.value)} /></label>}
         </div>
       </section>;
@@ -136,7 +138,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
   return <div className="redesign-shell">
     <header className="redesign-header"><div className="redesign-wrap">
       <div className="redesign-brand"><img src="./mark.svg" alt="" width="34" /><span>GhanChi</span></div>
-      <nav className="redesign-header-nav" aria-label="Dashboard sections">{["Overview", "Analytics", "Cards", "Transactions", "More"].map(item => <button key={item} aria-current={view === item ? "page" : undefined} className={view === item ? "active" : ""} onClick={() => navigate(item)}><Icon name={item.toLowerCase()} /><span>{item}</span></button>)}</nav>
+      <nav className="redesign-header-nav" aria-label="Dashboard sections">{["Overview", "Analytics", "Cards", "Transactions", "Insights", "More"].map(item => <button key={item} aria-current={view === item ? "page" : undefined} className={view === item ? "active" : ""} onClick={() => navigate(item)}><Icon name={item.toLowerCase()} /><span>{item}</span></button>)}</nav>
       <div className="redesign-actions"><div className="redesign-refresh-control"><button className="redesign-icon-button" disabled={loading} onClick={onRefresh} aria-label="Refresh data"><Icon name="refresh" /></button><button className="redesign-info-button" popoverTarget="redesign-refresh-note" aria-label="About cached data"><Icon name="info" /></button></div><div id="redesign-refresh-note" className="redesign-refresh-note" popover="auto">Cached data. Refresh for the latest expenses.{savedAt && <div>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</div>}</div></div>
     </div></header>
     <main className="redesign-wrap redesign-main">
@@ -155,6 +157,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
             first={rows.at(-1).date} last={latest.date} /> : <p>No expenses yet.</p>)}
         {view === "Cards" && <Cards rows={rows} months={months} defaultMonth={defaultMonth} />}
         {view === "Transactions" && <Transactions rows={rows} defaultMonth={defaultMonth} />}
+        {view === "Insights" && <SpendingInsights rows={rows} months={months} />}
         {view === "More" && <More advanced={<>{filters}<Pivot rows={filteredRows} /></>} recapYear={recapYear} rows={rows} asOf={latest?.date} settings={{...settings, onRefresh, savedAt, loading,
           reminders, latestMonth, changeLatestMonth, failed: settings.failed || monthFailed}} />}
       </section> : <>

@@ -3,8 +3,10 @@ import { cacheStatus, clearExpenseCache } from "./expenses.js";
 import "./Settings.css";
 import { digest, nextDue, topics } from "./reminders.js";
 import { notify } from "./useReminders.js";
+import DataChecks from "./DataChecks.jsx";
 
 const icons = {
+  preferences: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
   bell: "M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
@@ -194,8 +196,16 @@ function Install({ install, setInstall }) {
 }
 
 export default function Settings({ dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
+  const [checks, setChecks] = useState(false);
   return <div className="prefs">
-    <div className="pref-heading"><h2>Settings</h2><p>{failed ? "Changes apply to this session only. Browser storage is unavailable." : "Preferences apply to this browser."}</p></div>
+    <div className="pref-heading"><h2>Settings</h2>
+      <div className="pref-tabs" role="group" aria-label="Settings sections">
+        <button aria-pressed={!checks} onClick={() => setChecks(false)}><Mark name="preferences" />Preferences</button>
+        <button aria-pressed={checks} onClick={() => setChecks(true)}><Mark name="shield" />Data checks</button>
+      </div>
+      {!checks && <p>{failed ? "Changes apply to this session only. Browser storage is unavailable." : "Preferences apply to this browser."}</p>}
+    </div>
+    {checks ? <DataChecks rows={data.rows} latestMonth={latestMonth} /> : <>
     <Group icon="sun" title="Appearance">
       <div className="pref-themes" role="group" aria-label="Theme">
         {[[false,"Light","sun"],[true,"Dark","moon"],["system","System","system"]].map(([value,label,icon]) =>
@@ -216,5 +226,6 @@ export default function Settings({ dark, saveDark, hidden, saveHidden, autoHide,
     <Notifications reminders={data.reminders} rows={data.rows} hidden={hidden} autoHide={autoHide} />
     <DataSettings key={data.savedAt} {...data} />
     <Install install={install} setInstall={setInstall} />
+    </>}
   </div>;
 }

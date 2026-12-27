@@ -6,6 +6,29 @@
 }
 .dark .prefs { --pref-green:#65dcb7 }
 .pref-heading { grid-column:1/-1 }
+.pref-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-width:420px; background:var(--r-rule); padding:4px; border-radius:15px; margin-top:12px }
+.pref-heading .pref-tabs button { background:transparent; color:var(--r-muted); border:0; padding:8px 3px; border-radius:11px; min-height:44px; font-size:13px; gap:6px }
+.pref-heading .pref-tabs button[aria-pressed=true] { background:var(--r-surface); color:var(--r-purple); box-shadow:0 2px 6px #13143512 }
+.pref-heading .pref-tabs + p { margin-top:12px }
+.data-checks { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; --fix:#bd3853; --review:#96600a }
+.dark .data-checks { --fix:#ff97aa; --review:#ffcc75 }
+.prefs .data-checks h3 { margin-bottom:6px }
+.data-checks .check-period { max-width:360px; margin:12px 0 }
+.check-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:16px }
+.data-checks .check-totals > * { display:grid; gap:4px; text-align:center; padding:14px 2px; background:var(--r-bg); border:1px solid transparent; color:var(--pref-green); font-size:12px; font-weight:600; border-radius:14px }
+.data-checks .check-totals button:first-of-type,.check-error strong { color:var(--fix) }
+.data-checks .check-totals button:last-child,.check-warning strong { color:var(--review) }
+.data-checks .check-totals button:is(:hover,[aria-pressed=true]) { border-color:currentColor }
+.check-totals strong { font-size:23px; line-height:1.2 }
+.check-count { display:flex; align-items:center; justify-content:space-between; margin:12px 0; min-height:44px }
+.check-entry { padding:16px 0; border-top:1px solid var(--r-rule) }
+.check-title { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px 10px; align-items:center; margin-bottom:8px }
+.check-entry :is(.check-error,.check-warning) { margin-top:8px; padding:10px 12px; border-radius:10px; font-size:13px; background:var(--r-bg) }
+.check-entry :is(.check-error,.check-warning) strong { display:block; margin-bottom:2px }
+@media(max-width:520px) {
+  .check-title { grid-template-columns:auto minmax(0,1fr) }
+  .check-title b { grid-column:2 }
+}
 .prefs .pref-heading h2 { font-size:22px; margin:6px 0 }
 .prefs p,.pref-switch span span,.prefs dt { color:var(--muted); font-size:13px; line-height:1.55; margin:0 }
 .prefs .pref-group { padding:22px; border-radius:20px; background:var(--r-surface); border:1px solid var(--r-rule); box-shadow:0 4px 18px #24386a05 }

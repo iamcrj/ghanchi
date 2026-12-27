@@ -4,6 +4,26 @@ export const percent = (part, total) => total ? (100 * part / total).toFixed(1) 
 export const monthOf = row => row.date.slice(0, 7);
 export const dayOf = row => Number(row.date.slice(8));
 
+const spendingFields = ["month", "category", "subType", "payment", "merchant"];
+const spendingValue = (row, key) => key === "month" ? monthOf(row) : row[key] || "Unspecified";
+
+export function spendingOptions(rows, selected, linked = true) {
+  return Object.fromEntries(spendingFields.map(field => {
+    // Ignore the dropdown's own selection so it still offers valid alternatives.
+    const otherFilters = linked
+      ? spendingFields.filter(key => key !== field && selected[key])
+      : field === "subType" && selected.category ? ["category"] : [];
+    const values = new Set();
+    for (const row of rows) {
+      if (otherFilters.every(key => spendingValue(row, key) === selected[key]))
+        values.add(spendingValue(row, field));
+    }
+    const options = [...values].sort();
+    if (field === "month") options.reverse();
+    return [field, options];
+  }));
+}
+
 export function transaction(row) {
   const spend = Math.round(row.amount * 100);
   const cashback = Math.round((row.cashback ?? 0) * 100);

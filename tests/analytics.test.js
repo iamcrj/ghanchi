@@ -1,6 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakdown, monthly, summarize, percent, transaction } from "../src/analytics.js";
+import { breakdown, monthly, spendingOptions, summarize, percent, transaction } from "../src/analytics.js";
+
+test("Overview dropdowns respect every other selection and retain valid alternatives", () => {
+  const first = {date:"2026-01-01", category:"Food", subType:"Dining Out", payment:"Card", merchant:"Cafe"};
+  const rows = [first, {...first, merchant:"Bistro"}, {...first,date:"2026-02-01",payment:"Cash"},
+    {date:"2026-03-01",category:"Travel",subType:"Metro",payment:"Cash",merchant:""}];
+  assert.deepEqual(spendingOptions(rows,{merchant:"Cafe"}), {
+    month:["2026-02","2026-01"], category:["Food"], subType:["Dining Out"],
+    payment:["Card","Cash"], merchant:["Bistro","Cafe","Unspecified"],
+  });
+  const selected = {month:"2026-01",category:"Food",subType:"Dining Out",payment:"Card",merchant:"Cafe"};
+  assert.deepEqual(spendingOptions(rows,selected).merchant,["Bistro","Cafe"]);
+  assert.deepEqual(spendingOptions(rows,{payment:"Cash",subType:"Metro"}).month,["2026-03"]);
+  assert.deepEqual(spendingOptions(rows,{merchant:"Unspecified"}).category,["Travel"]);
+  assert.deepEqual(spendingOptions(rows,{month:"2026-02"}).payment,["Cash"]);
+  assert.deepEqual(spendingOptions(rows,{category:"Food"}).merchant,["Bistro","Cafe"]);
+  assert.deepEqual(spendingOptions(rows,{}).month,["2026-03","2026-02","2026-01"]);
+  assert.deepEqual(spendingOptions(rows,selected,false).payment,["Card","Cash"]);
+});
 
 test("rounds each expense to paise and accounts for cashback separately", () => {
   const rows = [{ amount: 1.23, cashback: 0.31, payment: "Card" }, { amount: 0, payment: "Cash" }];

@@ -1,0 +1,158 @@
+/* Reserve space for the sixth navigation item. */
+@media(min-width:801px) and (max-width:990px) {
+  .redesign-header .redesign-header-nav button { padding-inline:6px; gap:4px }
+  .redesign-header .redesign-header-nav { gap:0 }
+}
+@media(max-width:540px) {
+  .redesign-header .redesign-header-nav { display:grid; grid-template-columns:repeat(6,auto); gap:0 }
+  .redesign-header .redesign-header-nav button { padding-inline:3px; font-size:clamp(10px,2.7vw,11px) }
+}
+@media(max-width:359px) {
+  .redesign-header .redesign-header-nav { grid-template-columns:repeat(3,1fr); gap:3px }
+  .redesign-header .redesign-header-nav button { flex-direction:row; height:44px; gap:4px }
+}
+.redesign-section-panel:has(> .si) { background:none; border:0; box-shadow:none; padding:0 }
+.si { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; color:var(--r-ink); overflow-wrap:anywhere }
+.si > * { grid-column:1/-1; min-width:0 }
+.si > .si-filters:has(+ .si-field),.si > .si-filters + .si-field { grid-column:auto }
+.si > .si-filters { display:grid; align-content:start; gap:10px }
+.si :is(input,select,button,summary):focus-visible { outline:2px solid var(--r-purple); outline-offset:3px }
+.si button,.si summary { cursor:pointer; min-height:44px; padding:8px 13px; border:none; border-radius:12px; background:var(--r-soft); color:var(--r-purple); font-weight:600; font-size:13px; justify-content:center; line-height:1.4 }
+.si button:disabled { opacity:.55; cursor:default }
+.si button.si-primary { background:#5846d7; color:white; justify-self:start }
+.si svg { width:18px; height:18px; flex:none }
+.si-field { display:grid; min-width:0; align-content:start; gap:6px; font-size:13px; font-weight:600; color:var(--r-muted) }
+.si-field input { appearance:none; field-sizing:fixed; width:100%; min-width:0; max-width:100%; height:46px; padding:0 12px; color:var(--r-ink); font-size:16px; border:1px solid var(--r-rule); background:var(--r-surface); border-radius:12px; font-weight:500 }
+.si-field input[type=range] { appearance:auto; padding:0; accent-color:var(--r-purple) }
+.si-grid,.si-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start }
+.si-panel { padding:22px; background:var(--r-surface); border:1px solid var(--r-rule); min-width:0; border-radius:19px }
+.si-panel h3 { display:flex; align-items:center; gap:10px; margin:0 0 18px; font-size:17px; letter-spacing:-.025em }
+.si-panel h4 { margin:18px 0 6px }
+.si p,.si small,.si dt { color:var(--r-muted); font-size:13px; line-height:1.55; margin:0 }
+.si small { display:block; margin-top:4px; font-size:12px }
+.si-panel p { margin-top:12px }
+.si dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:12px 0 }
+.si dl > div { padding:13px; background:var(--r-bg); border-radius:13px }
+.si dd { font-size:16px; letter-spacing:-.02em; font-weight:650; margin:6px 0 0 }
+.si-line,.si-bar > div:first-child { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px }
+.si-line,.si-bar { padding:14px 0; border-bottom:1px solid var(--r-rule) }
+.si-bar button { background:none; padding:0; text-align:left; overflow-wrap:anywhere }
+.si-track { background:var(--r-rule); height:6px; margin-top:10px; border-radius:8px }
+.si details { margin-top:14px }
+.si details .si-field,.si form .si-field,.si-actions { margin-top:14px }
+.si-actions { display:flex; flex-wrap:wrap; gap:8px }
+.si-toggle,.si-purchase { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px }
+.si-purchase { display:grid; grid-template-columns:auto minmax(0,1fr) auto; padding:13px 0; border-bottom:1px solid var(--r-rule) }
+.si input[type=checkbox] { width:19px; height:19px; flex:none; margin:0; accent-color:var(--r-purple) }
+.si { --si-shadow:0 4px 14px #1e265405; --si-gain:#078568; --si-rise:#be4e29 }
+.dark .si { --si-gain:#5eddb7; --si-rise:#ffad84; color-scheme:dark }
+.si-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; padding:6px; border:1px solid var(--r-rule); background:var(--r-surface); border-radius:18px; box-shadow:var(--si-shadow) }
+.si-tabs button { display:flex; gap:8px; align-items:center; color:var(--r-muted); background:none; padding:6px; transition:background .15s,color .15s }
+.si-tabs button:hover { background:var(--r-bg); color:var(--r-ink) }
+.si-tabs button[aria-pressed=true],.si button.si-primary { background:linear-gradient(125deg,#5845d8,#7059ed); color:white; box-shadow:0 4px 10px #5743cb26 }
+.si-picker > button { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; text-align:left; background:var(--r-surface); color:var(--r-ink); border:1px solid var(--r-rule); border-radius:16px; padding:12px 16px; width:100%; height:auto; white-space:normal; box-shadow:var(--si-shadow) }
+.si-picker > button:hover,.si-picker:has(dialog[open]) > button { border-color:var(--r-purple) }
+.si-picker > button > svg:first-child,.si-panel h3 svg,.si-trip-intro > svg { background:var(--r-soft); color:var(--r-purple); border-radius:12px; padding:9px; width:38px; height:38px }
+.si-picker > button > svg:last-child { color:var(--r-muted); width:17px }
+.si-picker > button > span { display:grid; min-width:0; gap:2px; overflow-wrap:anywhere }
+.si-picker-label { color:var(--r-muted); font-size:12px; line-height:1.3; font-weight:500 }
+.si-picker > button b { display:block; font-size:15px; font-weight:620; letter-spacing:-.02em }
+.si-picker dialog { position:fixed; inset:min(var(--top),max(12px,100dvh - 424px)) auto auto min(var(--left),100vw - 376px); margin:0; padding:0; width:364px; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); background:var(--r-surface); color:var(--r-ink); border:1px solid var(--r-rule); border-radius:20px; box-shadow:0 16px 65px #13193833 }
+.si-picker dialog::backdrop { background:#0d14292e }
+body:has(.si-picker dialog[open]) { overflow:hidden }
+.si-menu { display:flex; flex-direction:column; gap:8px; padding:10px; max-height:min(408px,100dvh - 26px) }
+.si-menu > div:first-child,.si-menu label { display:flex; align-items:center; justify-content:space-between; padding-left:10px; font-size:16px }
+.si-menu label { gap:7px; border:1px solid var(--r-rule); border-radius:12px; background:var(--r-bg); margin:0 4px; color:var(--r-muted) }
+.si-menu label:focus-within { border-color:var(--r-purple) }
+.si-menu input,.si .si-menu input:focus-visible { background:none; outline:none; border:0; padding:0 8px 0 0 }
+.si-menu button { display:flex; align-items:center; background:none; color:var(--r-muted) }
+.si-menu button:hover { background:var(--r-bg) }
+.si-options { overflow-y:auto; overscroll-behavior:contain; padding:4px }
+.si-options button { width:100%; justify-content:space-between; color:var(--r-ink); font-size:14px; text-align:left; font-weight:500; height:auto; white-space:normal; overflow-wrap:anywhere }
+.si-options button[aria-pressed=true] { background:var(--r-soft); color:var(--r-purple); font-weight:650 }
+.si-options p { padding:12px }
+.si-hero { position:relative; isolation:isolate; overflow:hidden; display:flex; justify-content:space-between; align-items:center; gap:22px; padding:26px 30px; background:linear-gradient(118deg,#302581,#5140c6 52%,#7362eb); color:white; border-radius:22px; box-shadow:0 9px 23px #4134b519; font-variant-numeric:tabular-nums }
+.si-hero::before { content:""; position:absolute; inset:0; background:repeating-radial-gradient(ellipse 310px 260px at 73% -18%,transparent 0 13px,#ffffff12 14px 15px); mask-image:linear-gradient(100deg,transparent 8%,black 70%); z-index:-1 }
+.si-hero > div:first-child { display:grid; gap:7px; min-width:0 }
+.si-hero strong { font-size:clamp(27px,4vw,39px); line-height:1.2; letter-spacing:-.05em }
+.si-hero span { color:#f0edff; font-weight:500; font-size:14px }
+.si-profile { width:42%; flex:none; border:1px solid #ffffff33; border-radius:16px; padding:15px 18px; background:#21176740; display:grid; gap:10px; font-size:13px }
+.si-profile > div { display:grid; align-items:center; grid-template-columns:68px minmax(25px,1fr) auto; gap:10px }
+.si-profile span { font-size:12px }
+.si-profile > div > div { background:#ffffff30; height:7px; border-radius:8px }
+.si-profile i { display:block; background:#c7bdff; border-radius:inherit; height:100% }
+.si-profile > div:last-child i { background:#84f1d2 }
+.si-ring { flex:none; padding:9px; border-radius:50%; background:conic-gradient(#87f1d3 var(--share),#ffffff30 0); width:112px; aspect-ratio:1 }
+.si-ring div { border-radius:50%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#5746cb }
+.si-ring b { font-size:22px; letter-spacing:-.04em }
+.si-ring small { color:white; margin:0; font-size:11px }
+.si-panel { box-shadow:var(--si-shadow); border-radius:20px; --accent:#735ee9 }
+.si-panel[data-icon=Habits] { --accent:#138e80 }
+.si-panel[data-icon=Merchants] { --accent:#377de2 }
+.si-panel[data-icon=Trips] { --accent:#cc7116 }
+.si-panel h3 svg { background:color-mix(in srgb,var(--accent) 12%,var(--r-surface)); color:color-mix(in srgb,var(--accent) 80%,var(--r-ink)) }
+.si-panel h3 { letter-spacing:-.03em; font-size:18px }
+.si-track i { display:block; height:100%; border-radius:inherit; background:var(--accent) }
+.si-bar[data-direction=up] { --accent:#ed9262 }
+.si-bar[data-direction=down] { --accent:#21b195 }
+.si-bar[data-direction=up] b { color:var(--si-rise) }
+.si-bar[data-direction=down] b { color:var(--si-gain) }
+.si-bar b,.si dd { font-variant-numeric:tabular-nums }
+.si-bar:last-child { border-bottom:none; padding-bottom:0 }
+.si-bar button svg { width:15px }
+.si summary { display:flex; align-items:center; justify-content:space-between; gap:8px; list-style:none }
+.si summary::-webkit-details-marker { display:none }
+.si details[open] summary svg { transform:rotate(180deg) }
+.si-trip-intro { display:flex; gap:18px; align-items:center; padding:28px; border-radius:20px; border:1px solid var(--r-rule); background:var(--r-surface) }
+.si-trip-intro h3 { font-size:19px; margin:0 0 5px }
+.si-trip-intro button { margin-left:auto; flex:none }
+.si-trip-intro > svg { width:54px; height:54px; padding:13px; border-radius:18px }
+.si-purchase:has(input:checked) { background:var(--r-soft); border-radius:12px; padding-inline:10px }
+@media(max-width:760px) {
+  .si-grid { grid-template-columns:minmax(0,1fr); gap:12px }
+  .si { gap:12px }
+  .si-panel { padding:16px }
+  .si-tabs button { flex-direction:column; gap:5px; font-size:12px; padding-block:8px }
+}
+@media(max-width:480px) {
+  .si-tabs { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .si-tabs button { grid-column:span 2; flex-direction:row; font-size:11px; gap:4px }
+  .si-tabs button:nth-last-child(-n+2) { grid-column:span 3 }
+  .si dl { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)) }
+  .si dl > div { padding:10px }
+  .si dd { font-size:14px }
+  .si-purchase { grid-template-columns:auto minmax(0,1fr) }
+  .si-purchase b { grid-column:2 }
+  .si-dates { gap:8px }
+  .si-dates input { padding-inline:4px; font-size:14px }
+}
+@media(max-width:385px) {
+  .si-tabs button { flex-direction:column }
+  .si-dates,.si { grid-template-columns:minmax(0,1fr) }
+}
+
+@media(max-width:760px) {
+  .si-hero { padding:20px; gap:14px }
+  .si-hero:has(.si-profile) { flex-direction:column; align-items:stretch }
+  .si-profile { width:100%; padding:12px; gap:7px }
+  .si-trip-intro { flex-direction:column; text-align:center }
+  .si-trip-intro button { margin:0 }
+  .si-picker dialog { inset:auto 0 0; width:100%; max-width:none; border-radius:24px 24px 0 0; max-height:90dvh }
+  .si-picker dialog::backdrop { background:#0d142964 }
+  .si-menu { max-height:88dvh; padding:10px 12px max(12px,env(safe-area-inset-bottom)) }
+  .si-options button { min-height:49px; font-size:16px }
+  .si-picker > button { padding:11px; gap:8px }
+  .si-panel h3 { font-size:17px }
+}
+@media(max-width:540px) {
+  .si > .si-filters:has(+ .si-field) .si-picker > button,.si > .si-filters + .si-picker > button { grid-template-columns:minmax(0,1fr) auto }
+  .si > .si-filters:has(+ .si-field) .si-picker > button > svg:first-child,.si > .si-filters + .si-picker > button > svg:first-child { display:none }
+  .si-ring { width:84px; padding:6px }
+  .si-ring b { font-size:17px }
+  .si-hero span { font-size:13px }
+  .si-picker > button b { font-size:14px }
+}
+@media(max-width:385px) {
+  .si-hero { padding:16px }
+  .si-hero:has(.si-ring) { flex-wrap:wrap }
+}

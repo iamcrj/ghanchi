@@ -1,3 +1,6 @@
+import {SelectField} from "./modern/Controls"
+import {Swipe} from "./modern/Controls"
+import {recent} from "./modern/data"
 import { useState } from "react";
 import { monthOf, summarize, transaction } from "./analytics.js";
 import { monthLabel, paymentPatterns } from "./reports.js";
@@ -25,9 +28,9 @@ function Icon({name}) {
 
 function Pick({label,value,options,change}) {
   return <label className="tx-field">{label}
-    <select value={value} onChange={e=>change(e.target.value)}>
+    <SelectField aria-label={label} value={value} onChange={e=>change(e.target.value)}>
       {Object.entries(options).map(([key,text])=><option key={key} value={key}>{text}</option>)}
-    </select>
+    </SelectField>
   </label>;
 }
 
@@ -69,7 +72,7 @@ function Saved({filters,apply}) {
   </details>;
 }
 
-function Filters({filters:f,apply,rows,defaultMonth}) {
+function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   const [open,setOpen] = useState(false);
   const update = patch=>apply({...f,...patch});
   const months = [...new Set(rows.map(monthOf))];
@@ -80,11 +83,11 @@ function Filters({filters:f,apply,rows,defaultMonth}) {
   return <div className="tx-panel">
     <div className="tx-searchbar">
       <label><Icon name="Search"/><input type="search" aria-label="Search transactions" value={f.query}
-        placeholder="Search expenses, merchants or notes" onChange={e=>update({query:e.target.value})}/></label>
+        placeholder="Search transactions" onChange={e=>update({query:e.target.value})}/></label>
       <button aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name="Filters"/>Filters</button>
       <button onClick={()=>apply({...initial,period:""})}>Reset</button>
     </div>
-    <div className="tx-presets">
+    {(!modern||open)&&<><div className="tx-presets">
       <Saved filters={f} apply={apply}/>
     </div>
     <div className="tx-controls">
@@ -95,6 +98,7 @@ function Filters({filters:f,apply,rows,defaultMonth}) {
       <Pick label="Sort by" options={{new:"Newest first",old:"Oldest first",spend:"Highest amount",low:"Lowest amount",cashback:"Cashback",rate:"Cashback rate",net:"Net spend"}} value={f.sort} change={sort=>update({sort})}/>
       <Pick label="Group by" options={{none:"No grouping",date:"Day",month:"Month",merchant:"Merchant",category:"Category",payment:"Payment source"}} value={f.group} change={group=>update({group})}/>
     </div>
+    </>}
     {open && <div className="tx-advanced">
       <div className="tx-controls">
         {Object.entries({start:"From",end:"To",min:"Minimum ₹",max:"Maximum ₹"}).map(([key,label])=>{
@@ -108,24 +112,42 @@ function Filters({filters:f,apply,rows,defaultMonth}) {
       <div className="tx-controls">{Object.entries(dimensions).map(([k,label])=>
         <Multi key={k} label={label} values={f[k]} options={[...new Set(rows.map(r=>labelOf(r,k)))].sort()} change={values=>update({[k]:values})}/>)}</div>
     </div>}
-    <div className="tx-chips">{chips}
+    <div className="tx-chips">
+      {modern&&!open&&period&&<button onClick={()=>update({period:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}>{monthLabel(period)} ×</button>}
+      {modern&&!open&&f.status!=="all"&&<button onClick={()=>update({status:"all"})}>{statusOptions[f.status]} ×</button>}
+      {chips}
       {["start","end","min","max"].filter(k=>f[k]).map(k=><button key={k} onClick={()=>update({[k]:""})}>
         {{start:"From",end:"To",min:"Min ₹",max:"Max ₹"}[k]} {f[k]} ×</button>)}
     </div>
   </div>;
 }
 
-function Ledger({rows}) {
+function Marked({text,query}){
+  const i=text.toLowerCase().indexOf(query.toLowerCase())
+  return !query||i<0?text:<>{text.slice(0,i)}<mark>{text.slice(i,i+query.length)}</mark>{text.slice(i+query.length)}</>
+}
+function Ledger({rows,modern,similar,query,dates,compact}) {
+  const [copied,set]=useState("")
+  async function copy(text){
+    try {await navigator.clipboard.writeText(String(text));set("Copied")} catch {set("Copy unavailable")}
+  }
+  const totals=dates?new Map(grouped(rows,"date").map(g=>[g.name,g.spend])):null
+
   const [limit,setLimit] = useState(20);
-  const {format,percent} = useMoney();
+  const {format,percent,hidden} = useMoney();
+  const groups=dates?grouped(rows.slice(0,limit),"date"):[{name:"all",entries:rows.slice(0,limit)}]
   return <div className="tx-ledger">
-    {rows.slice(0,limit).map(row=>{
+    {groups.map(group=><div key={group.name}>
+      {dates&&<div className="gc-date">{group.name}<b>{format(totals.get(group.name))}</b></div>}
+      {group.entries.map(row=>{
       const item = transaction(row);
-      return <details key={row.txnId}>
+      return <Swipe key={row.txnId} left={modern?()=>similar(row,false):null}>
+
+        <details>
         <summary>
-          <TransactionIcon row={row}/>
-          <span><strong>{row.merchant || row.description}</strong><span>{row.date} · {row.subType || row.category} · {row.payment}</span></span>
-          <span><strong>{format(item.spend)}</strong><span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span></span>
+          {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
+          <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{row.date} · {row.subType || row.category} · {row.payment}</span></span>
+          <span><strong>{format(item.spend)}</strong>{!compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}</span>
           <Icon name="Down"/>
         </summary>
         <div className="tx-detail">
@@ -134,8 +156,15 @@ function Ledger({rows}) {
           <div>Payment<strong>{row.payment}</strong></div>
           <div>Refunds<strong>{format(item.refunds)}</strong></div>
         </div>
-      </details>;
-    })}
+          {modern&&<div className="gc-tools">
+            {compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}
+            <button onClick={()=>similar(row,false)}>Similar purchases</button>
+            {row.merchant&&<button onClick={()=>similar(row,true)}>Merchant history</button>}
+            {!hidden&&<button onClick={()=>copy(row.amount)}>Copy amount</button>}
+            <button onClick={()=>copy(row.notes||row.description)}>Copy notes</button><small role="status">{copied}</small>
+          </div>}
+      </details></Swipe>;
+    })}</div>)}
     {limit < rows.length && <button className="tx-more" onClick={()=>setLimit(limit+20)}>Show more · {rows.length-limit} remaining</button>}
   </div>;
 }
@@ -222,33 +251,49 @@ function Insights({mode,entries,rows}) {
   </>;
 }
 
-export default function Transactions({rows,defaultMonth}) {
-  const [filters,apply] = useState(initial);
+export default function Transactions({rows,defaultMonth,go,preset,compact,rememberActivity}) {
+  const modern=!!go
+  const [expanded,expand]=useState(false)
+  const [simple,changeDensity]=useSetting("simpleLedger",null)
+  const concise=simple??compact
+  function similar(r,merchant){
+    apply({...initial,period:"",...(merchant?{merchant:[r.merchant]}:r.subType?{subType:[r.subType]}:{category:[r.category]})})
+    window.scrollTo(0,0)
+  }
+  const [filters,setFilters] = useState({...initial,...preset});
+  function apply(next) {
+    setFilters(next)
+    rememberActivity?.(next)
+  }
   const [mode,setMode] = useState("Activity");
   const {format,percent} = useMoney();
   const entries = matchingTransactions(rows,filters,defaultMonth);
-  const total = summarize(entries);
   const periodError = filters.start && filters.end && filters.start>filters.end;
   const invalid = periodError || Number(filters.min)<0 || Number(filters.max)<0 || (filters.max!=="" && Number(filters.min)>Number(filters.max));
-  const groups = grouped(entries,filters.group);
+  const limited=modern&&mode==="Activity"&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
+  const visible=limited?recent(entries,rows[0]?.date):entries
+  const groups = grouped(visible,filters.group);
+  const total=summarize(visible)
   return <div className="tx">
-    <Filters filters={filters} apply={apply} rows={rows} defaultMonth={defaultMonth}/>
-    <div className="tx-totals">
+    <Filters filters={filters} apply={apply} rows={rows} defaultMonth={defaultMonth} modern={modern}/>
+    {modern&&<button className="gc-line" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{limited?"Latest 30 days · ":""}{count(total.count)}<b>Net {format(total.cashNet)} {expanded?"−":"+"}</b></button>}
+    {(!modern||expanded)&&<div className="tx-totals">
       {[["Gross spend",total.spend,count(total.count)],["Net spend",total.cashNet,"After rewards and refunds"],
-        ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(entries.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
+        ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(visible.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
           <div key={label}><span>{label}</span><strong>{format(value)}</strong><span>{note}</span></div>)}
-    </div>
+    </div>}
     <div className="tx-modes">
       {Object.keys(modes).map(name=><button key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}><Icon name={name}/>{name}</button>)}
     </div>
     <div className="tx-panel" key={mode+JSON.stringify(filters)}>
       <div className="tx-heading">
         <h2><Icon name={mode}/>{{Activity:"Transactions",Alerts:"Spending alerts",Cashback:"Cashback optimizer",Timeline:"Financial timeline",Lifestyle:"Lifestyle analysis",Subscriptions:"Subscription tracker"}[mode]}</h2>
+        {modern&&mode==="Activity"&&<button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button>}
       </div>
       {invalid ? <p role="alert">{periodError ? "The start date must be on or before the end date." : "Enter a valid nonnegative amount range."}</p> :
         !entries.length ? <p>No transactions match. Try resetting your filters.</p> :
         mode!=="Activity" ? <Insights mode={mode} rows={rows} entries={entries}/> :
-        filters.group==="none" ? <Ledger rows={entries}/> :
+        filters.group==="none" ? <Ledger rows={visible} modern={modern} similar={similar} query={filters.query} dates={modern&&["old","new"].includes(filters.sort)} compact={concise}/> :
         groups.map(g=><Drill key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}
           note={count(g.count)+" · Net "+format(g.cashNet)} value={format(g.spend)} entries={g.entries}/>)}
     </div>

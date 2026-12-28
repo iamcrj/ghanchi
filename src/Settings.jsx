@@ -1,3 +1,4 @@
+import {SelectField} from "./modern/Controls"
 import { useEffect, useState } from "react";
 import { cacheStatus, clearExpenseCache } from "./expenses.js";
 import "./Settings.css";
@@ -106,22 +107,22 @@ function Notifications({ reminders, rows, hidden, autoHide }) {
     </div>)}
     {!draft ? <div className="pref-actions"><button className="pref-primary" onClick={() => setDraft({...initialRule,category:categories[0]})}>+ Add reminder</button></div> :
       <form className="reminder-form" onSubmit={submit}>
-        <label>Summary<select value={draft.topic} onChange={e => change({topic:e.target.value, category:draft.category || categories[0]})}>
+        <label>Summary<SelectField aria-label="Summary" value={draft.topic} onChange={e => change({topic:e.target.value, category:draft.category || categories[0]})}>
           {Object.entries(topics).map(([value,label]) => <option key={value} value={value} disabled={value === "category" && !categories.length}>{label}</option>)}
-        </select></label>
-        {draft.topic === "category" && <label>Category<select required value={draft.category} onChange={e => change({category:e.target.value})}>
+        </SelectField></label>
+        {draft.topic === "category" && <label>Category<SelectField aria-label="Category" required value={draft.category} onChange={e => change({category:e.target.value})}>
           {!categories.includes(draft.category) && <option value={draft.category}>{draft.category}</option>}
           {categories.map(c => <option key={c}>{c}</option>)}
-        </select></label>}
-        <label>Repeat<select value={draft.frequency} onChange={e => change({frequency:e.target.value})}>
+        </SelectField></label>}
+        <label>Repeat<SelectField aria-label="Repeat" value={draft.frequency} onChange={e => change({frequency:e.target.value})}>
           <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-        </select></label>
-        {draft.frequency === "weekly" && <label>Weekday<select value={draft.weekday} onChange={e => change({weekday:Number(e.target.value)})}>
+        </SelectField></label>
+        {draft.frequency === "weekly" && <label>Weekday<SelectField aria-label="Weekday" value={draft.weekday} onChange={e => change({weekday:Number(e.target.value)})}>
           {weekdays.map((day,i) => <option value={i} key={day}>{day}</option>)}
-        </select></label>}
-        {draft.frequency === "monthly" && <label>Day of month<select value={draft.day} onChange={e => change({day:Number(e.target.value)})}>
+        </SelectField></label>}
+        {draft.frequency === "monthly" && <label>Day of month<SelectField aria-label="Day of month" value={draft.day} onChange={e => change({day:Number(e.target.value)})}>
           {Array.from({length:31},(_,i) => <option key={i}>{i+1}</option>)}
-        </select>{draft.day > 28 && <small>Uses the last day in shorter months.</small>}</label>}
+        </SelectField>{draft.day > 28 && <small>Uses the last day in shorter months.</small>}</label>}
         <label>Local time<input required type="time" value={draft.time} onChange={e => change({time:e.target.value})} /></label>
         <div className="reminder-preview"><strong>In-app preview</strong><p>{digest(rows, draft, new Date(), hidden)}</p></div>
         <div className="pref-actions"><button type="button" onClick={() => setDraft(null)}>Cancel</button><button className="pref-primary">Save reminder</button></div>

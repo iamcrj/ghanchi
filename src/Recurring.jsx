@@ -1,3 +1,5 @@
+import {SelectField} from "./modern/Controls"
+import {Schedule} from "./modern/Extras"
 import { useState } from "react";
 import { summarize, transaction } from "./analytics.js";
 import { monthLabel, paymentPatterns } from "./reports.js";
@@ -78,7 +80,7 @@ function Payment({bill, asOf}) {
   </div>;
 }
 
-export default function Recurring({rows,asOf}) {
+export default function Recurring({rows,asOf,modern}) {
   const {format,hidden} = useMoney();
   const {active,review} = paymentPatterns(rows,asOf);
   const [filter,setFilter] = useState("All");
@@ -109,10 +111,11 @@ export default function Recurring({rows,asOf}) {
       </div>
     </div>
     <div className="rp-panel">
+      {modern&&<Schedule {...{active,asOf}}/>}
       <div className="rp-title"><h3><Icon name="repeat" />Payment schedule</h3>
-        <select aria-label="Sort recurring payments" value={sort} onChange={e => setSort(e.target.value)}>
+        <SelectField aria-label="Sort recurring payments" value={sort} onChange={e => setSort(e.target.value)}>
           <option value="date">Earliest first</option><option value="amount">Highest amount</option><option value="name">Name A–Z</option>
-        </select>
+        </SelectField>
       </div>
       <div className="rp-filters">{Object.keys(filters).map(name =>
         <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>{name} · {filters[name].length}</button>)}</div>

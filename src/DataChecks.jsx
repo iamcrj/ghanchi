@@ -1,3 +1,4 @@
+import {SelectField} from "./modern/Controls"
 import { useMemo, useState } from "react";
 import { checks, validationPeriods } from "./validation.js";
 import { monthLabel } from "./reports.js";
@@ -23,10 +24,10 @@ export default function DataChecks({ rows, latestMonth }) {
   return <section className="pref-group data-checks">
     <h3>Expense validation</h3>
     {months.length > 0 && <div className="reminder-form check-period">
-      <label>Month<select value={month} onChange={e => setSelected(e.target.value)}>
+      <label>Month<SelectField aria-label="Month" value={month} onChange={e => setSelected(e.target.value)}>
         <option value="">All months · {all.fixes} to fix</option>
         {months.map(key => <option key={key} value={key}>{monthLabel(key)} · {periods.get(key).fixes} to fix</option>)}
-      </select></label>
+      </SelectField></label>
     </div>}
     <p aria-live="polite">Checked {total.toLocaleString("en-IN")} {total === 1 ? "transaction" : "transactions"} {month ? "in " + monthLabel(month) : "across all dates"}.</p>
     <div className="check-totals">
@@ -36,14 +37,14 @@ export default function DataChecks({ rows, latestMonth }) {
     </div>
     {entries.length || filter || query ? <>
       <div className="reminder-form check-filters">
-        <label>Check<select value={filter} onChange={e => setFilter(e.target.value)}>
+        <label>Check<SelectField aria-label="Check" value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="">All flagged transactions</option>
           <option value="fix">Needs fixes</option><option value="review">Review only</option>
           {Object.entries(checks).map(([key,label]) => {
             const count = entries.filter(entry => entry.issues.some(issue => issue.key === key)).length;
             return count || key === filter ? <option key={key} value={key}>{label} · {count}</option> : null;
           })}
-        </select></label>
+        </SelectField></label>
         <label>Search<input type="search" placeholder="Merchant, category or notes" value={query} onChange={e => setQuery(e.target.value)} /></label>
       </div>
       <div className="check-count"><strong>{matching.length} {matching.length === 1 ? "transaction" : "transactions"}</strong>

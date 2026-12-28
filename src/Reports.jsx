@@ -1,3 +1,4 @@
+import {SelectField} from "./modern/Controls"
 import { useState } from "react";
 import { breakdown, monthly, summarize, transaction } from "./analytics.js";
 import { daysIn, monthLabel, pad } from "./reports.js";
@@ -26,9 +27,9 @@ const week = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
 function Choice({label,value,change,options}) {
   return <label className="an-choice"><span>{label}</span>
-    <select value={value} onChange={e => change(e.target.value)}>
+    <SelectField aria-label={label} value={value} onChange={e => change(e.target.value)}>
       {options.map(([key,text]) => <option key={key} value={key}>{text}</option>)}
-    </select>
+    </SelectField>
   </label>;
 }
 
@@ -248,7 +249,7 @@ function Records({entries,days}) {
   </Panel>;
 }
 
-export function Analytics({rows,months,period,chooseMonth,filters,clear,first,last}) {
+export function Analytics({rows,months,period,chooseMonth,filters,clear,first,last,modern}) {
   const [view,setView] = useState("Insights");
   const [mode,setMode] = useState("");
   const [custom,setCustom] = useState([first,last]);
@@ -265,7 +266,7 @@ export function Analytics({rows,months,period,chooseMonth,filters,clear,first,la
   return <div className="an">
     <div className="an-toolbar">
       <div className="an-tabs">{["Insights","Calendar","Merchants","Records"].map(name =>
-        <button key={name} aria-pressed={view===name} onClick={() => setView(name)}><Icon name={name}/>{name}</button>)}</div>
+        <button key={name} aria-pressed={view===name} onClick={() => setView(name)}><Icon name={name}/>{modern&&name==="Insights"?"Trends":name}</button>)}</div>
       <Choice label="Period" value={selected} change={pick} options={options}/>
     </div>
     {mode === "custom" && <div className="an-custom">{["From","To"].map((label,i) =>

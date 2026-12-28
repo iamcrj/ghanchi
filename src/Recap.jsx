@@ -1,3 +1,4 @@
+import {SelectField} from "./modern/Controls"
 import { useState } from "react";
 import { breakdown } from "./analytics.js";
 import { annualComparison, annualStats } from "./annual.js";
@@ -27,9 +28,9 @@ function Icon({ name }) {
 function Picker({ label, value, change, options }) {
   return <label className="yr-picker">
     <Icon name={label === "Year" ? "calendar" : "chart"} />
-    <select aria-label={label} value={value} onChange={e => change(e.target.value)}>
+    <SelectField aria-label={label} value={value} onChange={e => change(e.target.value)}>
       {Object.entries(options).map(([key,text]) => <option key={key} value={key}>{text}</option>)}
-    </select>
+    </SelectField>
   </label>;
 }
 

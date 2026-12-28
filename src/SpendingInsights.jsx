@@ -1,4 +1,7 @@
-import { useRef, useState } from "react";
+import {Choice} from "./modern/Controls"
+import {Modern} from "./modern/context"
+import {Feed} from "./modern/Extras"
+import { useContext, useRef, useState } from "react";
 import { breakdown, monthOf, summarize, transaction } from "./analytics.js";
 import { monthLabel } from "./reports.js";
 import { useMoney, useSetting } from "./preferences.js";
@@ -27,7 +30,8 @@ function Icon({name}) {
 function Panel({icon,title,children}) {
   return <section className="si-panel" data-icon={icon}><h3><Icon name={icon}/>{title}</h3>{children}</section>;
 }
-function Pick({label,value,options,change}) {
+function Pick(props){return useContext(Modern)?<Choice {...props} options={props.options.map(v=>Array.isArray(v)?v:[v,v])}/>:<LegacyPick {...props}/> }
+function LegacyPick({label,value,options,change}) {
   const dialog = useRef(null);
   const [query,setQuery] = useState("");
   const choices = options.map(item => Array.isArray(item) ? item : [item,item]);
@@ -362,7 +366,7 @@ function Trips({rows,trips,save}) {
   </>;
 }
 
-export default function SpendingInsights({rows,months}) {
+export default function SpendingInsights({rows,months,go}) {
   const [tab,setTab] = useState("Changes");
   const [period,setPeriod] = useState("");
   const [merchant,setMerchant] = useState("");
@@ -386,6 +390,7 @@ export default function SpendingInsights({rows,months}) {
       <Pick label="Month" value={month} change={setPeriod} options={months.map(m=>[m,monthLabel(m)])}/>
       {tab==="Changes" && !!trips.length && <label className="si-toggle"><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>Exclude trips and occasions</label>}
     </div>}
+    {go&&tab==="Changes"&&<Feed rows={compared} month={month} latest={rows[0].date} go={go}/>}
     {tab==="Changes" && <Changes rows={compared} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
     {tab==="Merchants" && <Merchants rows={rows} selected={merchant} choose={openMerchant}/>}
     {tab==="Habits" && <Habits rows={rows} latest={rows[0]} month={month}/>}

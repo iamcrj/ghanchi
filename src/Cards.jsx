@@ -1,3 +1,6 @@
+import {SelectField} from "./modern/Controls"
+import {Wallet} from "./modern/Extras"
+import {useSetting} from "./preferences"
 import { useState } from "react";
 import { breakdown, monthly, monthOf, summarize, transaction } from "./analytics.js";
 import { cardSuggestions, categoryRates, rankSources, rateOf } from "./cardStats.js";
@@ -28,9 +31,9 @@ const fields = { category: "Category", subType: "Subcategory" };
 
 function Picker({ label, value, options, change }) {
   return <label className="cc-picker">{label}
-    <select value={value} onChange={e => change(e.target.value)}>
+    <SelectField aria-label={label} value={value} onChange={e => change(e.target.value)}>
       {Object.entries(options).map(([key,text]) => <option key={key} value={key}>{text}</option>)}
-    </select>
+    </SelectField>
   </label>;
 }
 
@@ -203,10 +206,11 @@ function BestRates({ rows }) {
 
 const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Cashback rate",cashNet:"Net spend"};
 
-export function Cards({ rows, months, defaultMonth = "" }) {
+export function Cards({ rows, months, defaultMonth = "", go }) {
   const { format, percent } = useMoney();
   const [period, setPeriod] = useState(null);
-  const [selected, setSelected] = useState("");
+  const [favorite,pin]=useSetting("walletFavorite","");
+  const [selected, setSelected] = useState(go?favorite:"");
   const [order, setOrder] = useState("spend");
   const month = period === "" || months.includes(period) ? period : defaultMonth;
   const entries = rows.filter(r => !month || monthOf(r) === month);
@@ -228,7 +232,7 @@ export function Cards({ rows, months, defaultMonth = "" }) {
     </div>
     <div className="cc-grid">
       <div className="cc-stack">
-        <CardFace card={current} />
+        {go?<Wallet {...{entries,rows,wallet,current,setSelected,favorite,pin,go,month}}><CardFace card={current}/></Wallet>:<CardFace card={current} />}
         <Panel icon="chart" title="Highlights across all sources">
           {[
             ["Most used",frequent,<Count value={frequent?.count} />],

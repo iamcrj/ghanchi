@@ -1,0 +1,55 @@
+import { dayOf, monthOf, transaction, summarize, breakdown } from "../analytics.js";
+import { shiftMonth, daysIn } from "../reports.js";
+import { dimensions, labelOf } from "../explorer.js";
+
+export const empty = { month: "", category: "", payment: "", subType: "", merchant: "" };
+export const keys = Object.keys(dimensions);
+export function subset(rows, filters) {
+  return rows.filter((r) => keys.every((k) => !filters[k] || (r[k] || "Unspecified") === filters[k]));
+}
+export function ledgerFilters(filters, extra = {}) {
+  return {
+    period: filters.month,
+    ...Object.fromEntries(keys.map((k) => [k, filters[k] ? [labelOf(filters, k)] : []])),
+    ...extra,
+  };
+}
+export function recent(rows, latest) {
+  if (!latest) return [];
+  const start = new Date(Date.parse(latest) - 29 * 86400000).toISOString().slice(0, 10);
+  return rows.filter((r) => r.date >= start);
+}
+export function monthsBack(rows, end) {
+  if (!end) return [];
+  return Array.from({ length: 6 }, (_, i) => shiftMonth(end, i - 5)).map((month) => {
+    const items = rows.filter((r) => monthOf(r) === month);
+    return { month, ...summarize(items), groups: breakdown(items, "category") };
+  });
+}
+export function pace(rows, month, asOf, metric = "cashNet") {
+  if (!month || !asOf) return null;
+  const previous = shiftMonth(month, -1);
+  const last = month === asOf.slice(0, 7) ? Number(asOf.slice(8)) : daysIn(month);
+  const limit = Math.min(last, daysIn(previous));
+  function series(key, end) {
+    const items = rows.filter((r) => monthOf(r) === key && dayOf(r) <= end);
+    const values = Array(end + 1).fill(0);
+    for (const row of items) values[dayOf(row)] += transaction(row)[metric];
+    for (let i = 1; i < values.length; i++) values[i] += values[i - 1];
+    return { values, items };
+  }
+  const a = series(month, last),
+    b = series(previous, limit);
+  const before = b.values[limit],
+    change = a.values[limit] - before;
+  const comparable = !!b.items.length && !!a.items.some((r) => dayOf(r) <= limit);
+  return {
+    a: a.values,
+    b: b.values,
+    previous,
+    limit,
+    change,
+    comparable,
+    ratio: comparable && before > 0 ? change / before : null,
+  };
+}

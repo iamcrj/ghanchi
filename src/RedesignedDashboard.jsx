@@ -1,3 +1,4 @@
+import {BreakdownCard} from "./BreakdownCard"
 import Transactions from "./Transactions.jsx";
 import SpendingInsights from "./SpendingInsights.jsx";
 import { useReminders } from "./useReminders.js";
@@ -61,7 +62,7 @@ function dateLabel(date, full = false) {
   return new Date(date).toLocaleDateString("en-IN", { timeZone: "UTC", day: full ? "numeric" : undefined, month: full ? "short" : "long", year: "numeric" });
 }
 
-export default function RedesignedDashboard({ rows, loading, error, savedAt, onRefresh, settings }) {
+export default function RedesignedDashboard({ rows, loading, error, savedAt, onRefresh, settings, classic }) {
   const reminders = useReminders(rows, settings.hidden, settings.autoHide);
   const { format: money, percent: rate } = useMoney();
   const [view, setView] = useState("Overview");
@@ -139,7 +140,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
     <header className="redesign-header"><div className="redesign-wrap">
       <div className="redesign-brand"><img src="./mark.svg" alt="" width="34" /><span>GhanChi</span></div>
       <nav className="redesign-header-nav" aria-label="Dashboard sections">{["Overview", "Analytics", "Cards", "Transactions", "Insights", "More"].map(item => <button key={item} aria-current={view === item ? "page" : undefined} className={view === item ? "active" : ""} onClick={() => navigate(item)}><Icon name={item.toLowerCase()} /><span>{item}</span></button>)}</nav>
-      <div className="redesign-actions"><div className="redesign-refresh-control"><button className="redesign-icon-button" disabled={loading} onClick={onRefresh} aria-label="Refresh data"><Icon name="refresh" /></button><button className="redesign-info-button" popoverTarget="redesign-refresh-note" aria-label="About cached data"><Icon name="info" /></button></div><div id="redesign-refresh-note" className="redesign-refresh-note" popover="auto">Cached data. Refresh for the latest expenses.{savedAt && <div>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</div>}</div></div>
+      <div className="redesign-actions"><button onClick={classic}>Try 2.0</button><div className="redesign-refresh-control"><button className="redesign-icon-button" disabled={loading} onClick={onRefresh} aria-label="Refresh data"><Icon name="refresh" /></button><button className="redesign-info-button" popoverTarget="redesign-refresh-note" aria-label="About cached data"><Icon name="info" /></button></div><div id="redesign-refresh-note" className="redesign-refresh-note" popover="auto">Cached data. Refresh for the latest expenses.{savedAt && <div>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</div>}</div></div>
     </div></header>
     <main className="redesign-wrap redesign-main">
       {!!reminders.alerts.length && <section className="redesign-card reminder-banner" role="status">
@@ -269,29 +270,5 @@ function TopCategories({ groups, total }) {
         <i style={{background:palette[i]}} />{group.name}<b>{percent(group.spend, total)}</b>
       </div>)}
     </> : <p className="redesign-empty">No spending for these filters.</p>}
-  </section>;
-}
-
-function BreakdownCard({ icon, title, groups, total, metric = "spend" }) {
-  const [expanded, setExpanded] = useState(false);
-  const { format, percent } = useMoney();
-  return <section className="redesign-card redesign-breakdown">
-    <h2 className="card-title"><Icon name={icon} />{title}</h2>
-    {(expanded ? groups : groups.slice(0, 5)).map((group, index) =>
-      <div className="redesign-breakdown-row" key={group.name}>
-        <div><b>{group.name === "—" ? "Unspecified" : group.name}</b>
-          {metric !== "cashback" && <small>{format(group.spend)} · {percent(group.spend, total)}</small>}</div>
-        {metric === "cashback" && <dl className="source-rewards">
-          <div><dt>Total spend</dt><dd>{format(group.spend)}</dd></div>
-          <div><dt>Cashback</dt><dd>{format(group.cashback)}</dd></div>
-          <div><dt>Cashback rate</dt><dd>{percent(group.cashback, group.spend)}</dd></div>
-          <div><dt>Share of total cashback</dt><dd>{percent(group.cashback, total)}</dd></div>
-        </dl>}
-        <i><i style={{ width: (total ? group[metric] / total * 100 : 0) + "%", background: palette[index % palette.length] }} /></i>
-      </div>)}
-    {!groups.length && <p className="redesign-empty">{metric === "cashback" ? "No cashback earned." : "No matching expenses."}</p>}
-    {groups.length > 5 && <button className="expand-card" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {expanded ? "Show less" : "Show more"} <Icon name="down" />
-    </button>}
   </section>;
 }

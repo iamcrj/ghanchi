@@ -1,3 +1,4 @@
+import {SelectField} from "./modern/Controls"
 import { useMemo, useState } from "react";
 import { dimensions, pivot } from "./pivot.js";
 import { summarize } from "./analytics.js";
@@ -31,18 +32,18 @@ export default function Pivot({ rows }) {
     <div className="pivot-fields">
       {axes.map((axis, index) => <div key={index}>
         <label className="redesign-select"><span>{index ? "Columns" : "Rows"}</span>
-          <select value="" disabled={!available.length} onChange={e => update(index, [...axis, e.target.value])}>
+          <SelectField value="" disabled={!available.length} onChange={e => update(index, [...axis, e.target.value])}>
             <option value="" disabled>{index ? "Add as column" : "Add as row"}</option>
             {available.map(field => <option key={field} value={field}>{dimensions[field]}</option>)}
-          </select>
+          </SelectField>
         </label>
         <div className="chips">{axis.map(field => <button key={field} aria-label={"Remove " + dimensions[field]}
           onClick={() => update(index, axis.filter(item => item !== field))}>{dimensions[field]} ×</button>)}</div>
       </div>)}
       <label className="redesign-select"><span>Values</span>
-        <select value={metric} onChange={e => setMetric(e.target.value)}>
+        <SelectField value={metric} onChange={e => setMetric(e.target.value)}>
           {Object.entries(metrics).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-        </select>
+        </SelectField>
       </label>
     </div>
     <div className="pivot-tools"><button onClick={() => setAxes([...axes].reverse())}>⇄ Swap axes</button>

@@ -1,0 +1,134 @@
+.gc .gc-box.cashback-gap {
+  container-type: inline-size;
+  padding: 0;
+}
+
+.cashback-gap .gap-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--pad);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: linear-gradient(110deg, var(--r-soft), var(--r-surface));
+  border-bottom: 1px solid var(--r-rule);
+}
+.gc .gap-summary > svg {
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border-radius: 14px;
+  color: var(--r-purple);
+  background: var(--r-surface);
+}
+.gc .cashback-gap .gap-summary h2 {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  font-weight: 590;
+}
+.gap-summary strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.gc .cashback-gap .gap-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(42%) auto;
+  grid-template-areas:
+    "icon category amount arrow"
+    "icon source amount arrow";
+  align-items: center;
+  gap: 4px 10px;
+  padding: 16px var(--pad);
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.gc .cashback-gap .gap-row + .gap-row {
+  border-top: 1px solid var(--r-rule);
+}
+.gap-row .txn-icon {
+  grid-area: icon;
+}
+.gap-category {
+  grid-area: category;
+  font-weight: 650;
+}
+.gap-amount {
+  grid-area: amount;
+  text-align: right;
+  color: var(--r-purple);
+}
+.gap-source {
+  grid-area: source;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  font-size: 12px;
+  color: var(--r-muted);
+}
+.gap-rate {
+  border-radius: 6px;
+  background: var(--r-soft);
+  color: var(--r-purple);
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.gc .gap-row > svg {
+  grid-area: arrow;
+  color: var(--r-muted);
+  width: 16px;
+}
+.gc .cashback-gap .gap-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--r-rule);
+  border-radius: 0;
+  font-weight: 620;
+  color: var(--r-purple);
+}
+.gap-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .gc .cashback-gap :is(.gap-row, .gap-more):hover {
+    background: var(--r-bg);
+  }
+}
+.gc .cashback-gap .gap-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 14px var(--pad);
+  border-top: 1px solid var(--r-rule);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--r-muted);
+}
+.gc .gap-note svg {
+  margin-top: 1px;
+  width: 15px;
+  height: 15px;
+}
+@container (max-width: 420px) {
+  .gc .cashback-gap .gap-row {
+    grid-template-areas:
+      "icon category amount arrow"
+      "icon source source arrow";
+    column-gap: 7px;
+    padding-block: 14px;
+    font-size: 13px;
+  }
+}

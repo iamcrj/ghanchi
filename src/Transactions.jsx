@@ -1,7 +1,7 @@
 import {SelectField} from "./modern/Controls"
 import {Swipe} from "./modern/Controls"
 import {recent} from "./modern/data"
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { monthOf, summarize, transaction } from "./analytics.js";
 import { monthLabel, paymentPatterns } from "./reports.js";
 import { useMoney, useSetting } from "./preferences.js";
@@ -74,16 +74,28 @@ function Saved({filters,apply}) {
 
 function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   const [open,setOpen] = useState(false);
+  const panel = useRef(null);
+  useEffect(() => {
+    if (modern && !open) return;
+    function dismissMenus(event) {
+      const menus = panel.current.querySelectorAll(".tx-multi[open], .tx-save[open]");
+      for (const menu of menus) {
+        if (!menu.contains(event.target)) menu.open = false;
+      }
+    }
+    document.addEventListener("click", dismissMenus, true);
+    return () => document.removeEventListener("click", dismissMenus, true);
+  }, [modern, open]);
   const update = patch=>apply({...f,...patch});
   const months = [...new Set(rows.map(monthOf))];
   const rules = parseQuery(f.query,rows[0]?.date);
   const period = rules.period ?? f.period ?? defaultMonth;
   const chips = Object.keys(dimensions).flatMap(k=>f[k].map(value=>
     <button key={k+value} onClick={()=>update({[k]:f[k].filter(x=>x!==value)})}>{value} ×</button>));
-  return <div className="tx-panel">
+  return <div className="tx-panel" ref={panel}>
     <div className="tx-searchbar">
       <label><Icon name="Search"/><input type="search" aria-label="Search transactions" value={f.query}
-        placeholder="Search transactions" onChange={e=>update({query:e.target.value})}/></label>
+        placeholder={modern?"Search":"Search transactions"} onChange={e=>update({query:e.target.value})}/></label>
       <button aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name="Filters"/>Filters</button>
       <button onClick={()=>apply({...initial,period:""})}>Reset</button>
     </div>
@@ -138,7 +150,7 @@ function Ledger({rows,modern,similar,query,dates,compact}) {
   const groups=dates?grouped(rows.slice(0,limit),"date"):[{name:"all",entries:rows.slice(0,limit)}]
   return <div className="tx-ledger">
     {groups.map(group=><div key={group.name}>
-      {dates&&<div className="gc-date">{group.name}<b>{format(totals.get(group.name))}</b></div>}
+      {dates&&<div className="gc-date">{new Date(group.name).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}<b>{format(totals.get(group.name))}</b></div>}
       {group.entries.map(row=>{
       const item = transaction(row);
       return <Swipe key={row.txnId} left={modern?()=>similar(row,false):null}>
@@ -146,7 +158,7 @@ function Ledger({rows,modern,similar,query,dates,compact}) {
         <details>
         <summary>
           {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
-          <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{row.date} · {row.subType || row.category} · {row.payment}</span></span>
+          <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{!dates&&row.date+" · "}{row.subType || row.category} · {row.payment}</span></span>
           <span><strong>{format(item.spend)}</strong>{!compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}</span>
           <Icon name="Down"/>
         </summary>

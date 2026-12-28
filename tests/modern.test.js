@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pace, monthsBack, ledgerFilters, empty, recent, subset } from "../src/modern/data.js";
+import {
+  categoryChanges,
+  pace,
+  monthsBack,
+  ledgerFilters,
+  empty,
+  recent,
+  subset,
+} from "../src/modern/data.js";
 import { initial, matchingTransactions } from "../src/explorer.js";
 
 const rows = [
@@ -40,4 +48,17 @@ test("pace uses matched days, paise, refunds and missing comparison data", () =>
   assert.equal(p.ratio, 1 / 3);
   assert.equal(pace(rows, "2026-02", rows[0].date).ratio, null);
   assert.equal(pace(rows, "2026-03", "2026-03-31").limit, 28);
+});
+
+test("category changes reconcile to the selected totals through the shared cutoff", () => {
+  const history = [...rows, { date: "2026-02-12", category: "Travel", amount: 15 }];
+  for (const metric of ["cashNet", "spend", "cashback", "refunds"]) {
+    const comparison = pace(history, "2026-03", "2026-03-15", metric);
+    const drivers = categoryChanges(history, "2026-03", comparison, metric);
+    assert.equal(
+      drivers.reduce((sum, d) => sum + d.delta, 0),
+      comparison.change,
+    );
+    if (metric === "cashNet") assert.deepEqual(drivers[0], { name: "Travel", delta: -1500 });
+  }
 });

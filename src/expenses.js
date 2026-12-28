@@ -97,6 +97,7 @@ function metadataFrom(data) {
     success: data?.success,
     count: data?.count,
     updatedAt: data?.updatedAt,
+    cardDetails: data?.cardDetails,
   };
 }
 

@@ -1,12 +1,63 @@
 import { useState } from "react";
-import { Star, ChevronLeft, ChevronRight } from "lucide-react";
+import { BadgePercent, ChevronDown, ChevronLeft, ChevronRight, Info, Star } from "lucide-react";
 import { monthOf, summarize, breakdown } from "../analytics";
 import { comparison, daysIn, monthLabel, shiftMonth } from "../reports";
 import { opportunities } from "../explorer";
 import { useMoney, useSetting } from "../preferences";
+import TransactionIcon from "../TransactionIcon";
 import { Choice, Swipe } from "./Controls";
 import { monthsBack } from "./data";
 import { Spark } from "./Charts";
+import "./CashbackGap.css";
+
+function CashbackGap({ estimates, openTransactions }) {
+  const [expanded, setExpanded] = useState(false);
+  const { format, percent } = useMoney();
+  const total = estimates.reduce((sum, item) => sum + item.extra, 0);
+  const previewCount = 3;
+  return (
+    <section className="gc-box cashback-gap">
+      <div className="gap-summary">
+        <BadgePercent aria-hidden="true" />
+        <div>
+          <h2>Estimated cashback gap</h2>
+          <strong>{format(total)}</strong>
+        </div>
+      </div>
+      {(expanded ? estimates : estimates.slice(0, previewCount)).map(({ name, leaders, entries, extra }) => {
+        const [card] = leaders;
+        const rate = percent(card.cashback, card.spend);
+        return (
+          <button
+            className="gap-row"
+            key={name}
+            onClick={() => openTransactions(name)}
+            aria-label={`View ${name} transactions. Estimated extra cashback of ${format(extra)} with ${card.name} at a historical rate of ${rate}.`}
+          >
+            <TransactionIcon row={entries[0]} />
+            <span className="gap-category">{name}</span>
+            <b className="gap-amount">+{format(extra)}</b>
+            <span className="gap-source">
+              <span>{card.name}</span>
+              <span className="gap-rate">{rate}</span>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        );
+      })}
+      {estimates.length > previewCount && (
+        <button className="gap-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show less" : `Show all (${estimates.length})`}
+          <ChevronDown aria-hidden="true" />
+        </button>
+      )}
+      <p className="gap-note">
+        <Info aria-hidden="true" />
+        Historical rates use at least 3 purchases per suggested card. Offers and caps may vary.
+      </p>
+    </section>
+  );
+}
 
 export function Wallet({ entries, rows, wallet, current, setSelected, favorite, pin, go, month, children }) {
   const [compare, set] = useState("");
@@ -75,25 +126,13 @@ export function Wallet({ entries, rows, wallet, current, setSelected, favorite, 
         </details>
       )}
       {!hidden && !!estimates.length && (
-        <section className="gc-box">
-          <h2>Estimated cashback gap</h2>
-          {estimates.slice(0, 3).map((g) => (
-            <button
-              className="gc-line"
-              key={g.name}
-              onClick={() =>
-                go("Transactions", { payment: [current.name], subType: [g.name], period: month })
-              }
-            >
-              <span>
-                {g.name} · {g.leaders[0].name}
-                <small>Historical rate {percent(g.leaders[0].cashback, g.leaders[0].spend)}</small>
-              </span>
-              <b>{format(g.extra)}</b>
-            </button>
-          ))}
-          <small>Based on at least three purchases per source. Offers and caps may vary.</small>
-        </section>
+        <CashbackGap
+          key={JSON.stringify([month, current.name])}
+          estimates={estimates}
+          openTransactions={(name) =>
+            go("Transactions", { payment: [current.name], subType: [name], period: month })
+          }
+        />
       )}
     </div>
   );

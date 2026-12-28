@@ -53,3 +53,19 @@ export function pace(rows, month, asOf, metric = "cashNet") {
     ratio: comparable && before > 0 ? change / before : null,
   };
 }
+
+// Use precisely the dates and metric behind the summary comparison, including
+// categories which disappeared entirely in the newer period.
+export function categoryChanges(rows, month, { previous, limit }, metric) {
+  const changes = new Map();
+  for (const row of rows) {
+    const period = monthOf(row);
+    if (dayOf(row) > limit || (period !== previous && period !== month)) continue;
+    const name = labelOf(row, "category");
+    const amount = transaction(row)[metric];
+    changes.set(name, (changes.get(name) || 0) + (period === month ? amount : -amount));
+  }
+  return Array.from(changes, ([name, delta]) => ({ name, delta })).sort(
+    (a, b) => Math.abs(b.delta) - Math.abs(a.delta),
+  );
+}

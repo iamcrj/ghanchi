@@ -14,7 +14,8 @@ export default function App() {
   const [hidden, saveHidden, privacyFailed] = useSetting("privacy", false);
   const [dark, saveDark, themeFailed] = useSetting("dark", false);
   const [autoHide, saveAutoHide, autoFailed] = useSetting("autoHide", false);
-  const [rows, setRows] = useState(null);
+  const [expenses, setExpenses] = useState(null);
+  const rows = expenses?.rows;
   const [loading, setLoading] = useState(true);
   const [savedAt, setSavedAt] = useState(null);
   const [error, setError] = useState("");
@@ -25,7 +26,7 @@ export default function App() {
     const controller = new AbortController();
     loadExpenses(controller.signal, { forceRefresh: request > 0 }).then(data => {
       if (controller.signal.aborted) return;
-      setRows(data.rows);
+      setExpenses(data);
       setLoading(false);
       setSavedAt(data.savedAt);
     }).catch(reason => {
@@ -75,6 +76,7 @@ export default function App() {
       !rows ? <main className="wrap app-loading" role="status"><img src="./mark.svg" width="42" alt="" /> Loading expenses…<div className="gc-loading" /></main> :
       <Suspense fallback={<div className="gc-loading"/>}><Display classic={()=>{switchDesign(!modern);window.scrollTo(0,0)}}
         rows={rows}
+        cardDetails={expenses.metadata?.cardDetails}
         loading={loading}
         error={error}
         savedAt={savedAt}

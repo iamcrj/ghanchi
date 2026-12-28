@@ -1,3 +1,5 @@
+import { cardDirectory, cycleDates } from "./cardDetails.js";
+import { CardViews, Statements, PaymentTypes } from "./modern/CardReports";
 import {SelectField} from "./modern/Controls"
 import {Wallet} from "./modern/Extras"
 import {useSetting} from "./preferences"
@@ -61,11 +63,14 @@ function MoreRows({ items, render, size = 5 }) {
   </>;
 }
 
-function CardFace({ card }) {
+function CardFace({ card, detail, today }) {
   const { format, percent } = useMoney();
   return <div className="cc-face">
     <div className="cc-line"><strong>{sourceName(card.name)}</strong><Glyph name="tap" /></div>
-    <div className="cc-chip" aria-hidden="true" />
+    <div className="cc-line">
+      <div className="cc-chip" aria-hidden="true" />
+      {detail && <span>{detail.type}{detail.day && " · Closes " + new Date(cycleDates(detail.day,today).end).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}</span>}
+    </div>
     <span>Gross spend · <Count value={card.count} /></span>
     <b>{format(card.spend)}</b>
     <div className="cc-line">
@@ -206,7 +211,11 @@ function BestRates({ rows }) {
 
 const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Cashback rate",cashNet:"Net spend"};
 
-export function Cards({ rows, months, defaultMonth = "", go }) {
+export function Cards({ rows, months, defaultMonth = "", go, cardDetails }) {
+  const [view, setView] = useState("Wallet");
+  const cards = cardDirectory(cardDetails);
+  const hasCycles = [...cards.values()].some(card => card.day);
+  const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Kolkata"});
   const { format, percent } = useMoney();
   const [period, setPeriod] = useState(null);
   const [favorite,pin]=useSetting("walletFavorite","");
@@ -214,6 +223,16 @@ export function Cards({ rows, months, defaultMonth = "", go }) {
   const [order, setOrder] = useState("spend");
   const month = period === "" || months.includes(period) ? period : defaultMonth;
   const entries = rows.filter(r => !month || monthOf(r) === month);
+  const periods = {"":"All time",...Object.fromEntries(months.map(m => [m,monthLabel(m)]))};
+  const enabled = go && cards.size > 0;
+  const activeView = !enabled || (view === "Statements" && !hasCycles) ? "Wallet" : view;
+  const views = enabled && <CardViews view={activeView} change={setView} hasCycles={hasCycles}/>;
+  if (activeView !== "Wallet") return <div className="cc">
+    {views}
+    {activeView === "Statements"
+      ? <Statements {...{rows,cards,go,today}}/>
+      : <PaymentTypes {...{entries,cards,month,periods,go}} change={setPeriod}/>}
+  </div>;
   const sources = rankSources(entries);
   const wallet = month ? rankSources(rows) : sources;
   const choice = wallet.find(g => g.name === selected) || wallet.find(g => g.name !== "—") || wallet[0];
@@ -226,13 +245,14 @@ export function Cards({ rows, months, defaultMonth = "", go }) {
   const earned = top(g => g.cashback);
   const highest = top(rateOf);
   return <div className="cc">
+    {views}
     <div className="cc-controls">
       <Picker label="Payment source" value={current.name} change={setSelected} options={Object.fromEntries(wallet.map(g => [g.name,sourceName(g.name)]))} />
-      <Picker label="Period" value={month} change={setPeriod} options={{"":"All time",...Object.fromEntries(months.map(m => [m,monthLabel(m)]))}} />
+      <Picker label="Period" value={month} change={setPeriod} options={periods} />
     </div>
     <div className="cc-grid">
       <div className="cc-stack">
-        {go?<Wallet {...{entries,rows,wallet,current,setSelected,favorite,pin,go,month}}><CardFace card={current}/></Wallet>:<CardFace card={current} />}
+        {go?<Wallet {...{entries,rows,wallet,current,setSelected,favorite,pin,go,month}}><CardFace card={current} detail={cards.get(current.name.trim().toLowerCase())} today={today}/></Wallet>:<CardFace card={current} />}
         <Panel icon="chart" title="Highlights across all sources">
           {[
             ["Most used",frequent,<Count value={frequent?.count} />],

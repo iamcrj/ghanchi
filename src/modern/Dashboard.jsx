@@ -11,6 +11,9 @@ import {
   Table2,
   Settings as Gear,
   PanelLeft,
+  ChevronRight,
+  ChevronLeft,
+  Settings2,
   Search,
   Eye,
   EyeOff,
@@ -155,28 +158,54 @@ function FilterPanel({ rows, filters, update, close }) {
   );
 }
 
-function Toolbar({ rows, filters: f, update, open }) {
-  const opts = spendingOptions(rows, f),
-    active = keys.filter((k) => f[k]);
+function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
+  const active = keys.filter((k) => f[k]);
+  if (chipsOnly)
+    return active.length ? (
+      <div className="gc-tools current-filters">
+        {active.map((k) => (
+          <button className="gc-chip" key={k} onClick={() => update({ ...f, [k]: "" })}>
+            {f[k]} ×
+          </button>
+        ))}
+        <button onClick={() => update(empty)}>Clear all</button>
+      </div>
+    ) : null;
+  const opts = spendingOptions(rows, f);
+  const index = opts.month.indexOf(f.month);
+  const older = opts.month[index + 1],
+    newer = opts.month[index - 1];
   return (
     <div className="gc-tools">
-      <Choice
-        label="Period"
-        compact
-        value={f.month}
-        change={(month) => update({ ...f, month })}
-        options={[["", "All time"], ...opts.month.map((m) => [m, monthLabel(m)])]}
-      />
+      <div className="range-jump">
+        <button
+          disabled={!older}
+          title={older ? monthLabel(older) : "No earlier month"}
+          aria-label={index < 0 ? "Latest month" : "Previous month"}
+          onClick={() => update({ ...f, month: older })}
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <Choice
+          label="Period"
+          compact
+          value={f.month}
+          change={(month) => update({ ...f, month })}
+          options={[["", "All time"], ...opts.month.map((m) => [m, monthLabel(m)])]}
+        />
+        <button
+          disabled={index < 0}
+          title={newer ? monthLabel(newer) : "All time"}
+          aria-label={newer ? "Next month" : "All time"}
+          onClick={() => update({ ...f, month: newer || "" })}
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
       <button className="gc-chip" onClick={open}>
         <SlidersHorizontal size={16} />
         Filters {active.length || ""}
       </button>
-      {active.map((k) => (
-        <button className="gc-chip" key={k} onClick={() => update({ ...f, [k]: "" })}>
-          {f[k]} ×
-        </button>
-      ))}
-      {!!active.length && <button onClick={() => update(empty)}>Clear all</button>}
     </div>
   );
 }
@@ -204,7 +233,7 @@ function Reports({ rows }) {
   );
 }
 
-export default function Dashboard({ rows, loading, error, savedAt, onRefresh, settings, classic }) {
+export default function Dashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings, classic }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
@@ -333,12 +362,19 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
         {active && <motion.i layoutId={mobile ? "dock" : "rail"} transition={{ duration: 0.2 }} />}
         <Icon size={19} />
         <span>{mobile && name === "Transactions" ? "Activity" : name}</span>
+        {view === "More" && !mobile && <ChevronRight className="more-arrow" size={16} />}
       </button>
     );
   }
   const brand = (
     <div className="redesign-brand">
-      <img src="./mark.svg" width="34" alt="" />
+      <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M2 17A16 16 0 0 1 29 6L18 17ZM2 20H17L6 31Q2 27 2 20Z M9 32L22 19H34A16 16 0 0 1 9 32Z"
+        />
+        <circle cx="29" cy="12" r="4" fill="#ffcb70" />
+      </svg>
       <span>GhanChi</span>
     </div>
   );
@@ -363,8 +399,23 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
           }}
         >
           <aside>
-            {brand}
-            <nav aria-label="Sections">{names.filter((n) => n !== "More").map((n) => link(n))}</nav>
+            <div className="rail-brand">
+              {brand}
+              <button
+                aria-label="Toggle sidebar"
+                className="collapse-rail"
+                onClick={() => collapse(!collapsed)}
+              >
+                <PanelLeft size={17} />
+              </button>
+            </div>
+            <nav aria-label="Sections">
+              <small>Workspace</small>
+              {["Overview", "Transactions", "Cards", "Recurring"].map((n) => link(n))}
+              <small>Explore</small>
+              {["Analytics", "Insights", "Year recap", "Advanced reports"].map((n) => link(n))}
+              <div className="rail-bottom">{link("Settings")}</div>
+            </nav>
             <button className="gc-chip" onClick={classic} title="Previous design">
               <RotateCw size={16} />
               <span>Previous design</span>
@@ -376,17 +427,23 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
           <main className="gc-main">
             <div className="gc-head" data-view={view}>
               {brand}
-              <button
-                className="gc-icon gc-desktop"
-                aria-label="Toggle sidebar"
-                onClick={() => collapse(!collapsed)}
-              >
-                <PanelLeft size={19} />
-              </button>
               <h1>{view}</h1>
+              {view === "Overview" && (
+                <div className="gc-line gc-toolbar">
+                  {tools}
+                  <button
+                    className="gc-icon"
+                    title="Customise overview"
+                    aria-label="Customise overview"
+                    onClick={() => show("custom")}
+                  >
+                    <Settings2 size={18} />
+                  </button>
+                </div>
+              )}
               <button className="gc-chip gc-find" aria-label="Quick search" onClick={() => show("find")}>
                 <Search size={18} />
-                <span>Search</span>
+                <span>Search anything</span>
                 <kbd>⌘ K</kbd>
               </button>
               <button
@@ -402,6 +459,7 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
                   disabled={loading}
                   onClick={onRefresh}
                   aria-label="Refresh data"
+                  title="Refresh expenses"
                 >
                   <RotateCw />
                 </button>
@@ -409,11 +467,15 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
                   className="redesign-info-button"
                   onClick={() => show("info")}
                   aria-label="About cached data"
+                  title="About cached data"
                 >
                   <Info />
                 </button>
               </div>
             </div>
+            {["Overview", "Advanced reports"].includes(view) && (
+              <Toolbar chipsOnly rows={rows} filters={filters} update={set} />
+            )}
             {panel === "info" && (
               <Sheet title="Expense data" close={close}>
                 <p>Cached data. Refresh for the latest expenses.</p>
@@ -452,12 +514,18 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
             >
               <div key={view} className="gc-page">
                 {view === "Overview" && (
-                  <Home {...{ rows, items, matching, filters, tools, go, compact }} update={set} />
+                  <Home
+                    {...{ rows, items, matching, filters, go, close }}
+                    custom={panel === "custom"}
+                    update={set}
+                  />
                 )}
                 {view === "More" && (
                   <div className="gc-box gc-more">
                     {names.slice(5).map((n) => link(n))}
-                    <button onClick={classic}>Previous design</button>
+                    <button onClick={classic}>
+                      <RotateCw size={18} /> Previous design <ChevronRight size={16} />
+                    </button>
                   </div>
                 )}
                 {view === "Transactions" && (
@@ -472,7 +540,7 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
                   />
                 )}
                 {view === "Cards" && (
-                  <Cards rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
+                  <Cards cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
                 )}
                 {view === "Analytics" &&
                   (latest ? (
@@ -506,20 +574,7 @@ export default function Dashboard({ rows, loading, error, savedAt, onRefresh, se
                   </>
                 )}
                 {view === "Settings" && (
-                  <>
-                    <div className="gc-box gc-tools">
-                      <button className="gc-chip" aria-pressed={compact} onClick={() => density(!compact)}>
-                        Compact layout
-                      </button>
-                      <button className="gc-chip" aria-pressed={remember} onClick={() => toggle(!remember)}>
-                        Remember last page
-                      </button>
-                      <button className="gc-chip" onClick={classic}>
-                        Previous design
-                      </button>
-                    </div>
-                    <Settings {...info} />
-                  </>
+                  <Settings {...info} layout={{ compact, density, remember, toggle, classic }} />
                 )}
               </div>
             </Suspense>

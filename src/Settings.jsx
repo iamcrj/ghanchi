@@ -196,7 +196,7 @@ function Install({ install, setInstall }) {
   </Group>;
 }
 
-export default function Settings({ dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
+export default function Settings({ layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
   const [checks, setChecks] = useState(false);
   return <div className="prefs">
     <div className="pref-heading"><h2>Settings</h2>
@@ -216,8 +216,15 @@ export default function Settings({ dark, saveDark, hidden, saveHidden, autoHide,
           </button>)}
       </div>
       <p>System follows your device’s light and dark settings.</p>
+      {layout && <>
+        <Switch label="Compact layout" value={layout.compact} save={layout.density}
+          description="Tighten spacing to fit more activity on screen." />
+        <Switch label="Remember last page" value={layout.remember} save={layout.toggle}
+          description="Start on the last page you visited in this browser." />
+      </>}
       <Switch label="Always show current month" value={latestMonth} save={changeLatestMonth}
         description="Start Overview, Analytics, Cards and Pivot on the latest month with expenses. You can still change the period." />
+      {layout && <button type="button" className="back-design" onClick={layout.classic}>Use previous design</button>}
     </Group>
     <Group icon="shield" title="Privacy">
       <Switch label="Hide amounts" description="Mask amounts and rates on screen." value={hidden} save={saveHidden} />

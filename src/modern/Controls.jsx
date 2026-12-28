@@ -35,7 +35,11 @@ export function Sheet({ title, close, children, anchor }) {
         close();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target !== e.currentTarget) return;
+        // An enclosing label would forward the backdrop click to the trigger.
+        e.preventDefault();
+        e.stopPropagation();
+        close();
       }}
     >
       <div>

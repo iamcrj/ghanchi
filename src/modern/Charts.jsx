@@ -7,17 +7,156 @@ import { Choice } from "./Controls";
 import { pace } from "./data";
 
 const colors = [
-  "#6956ec",
-  "#149f88",
-  "#db843b",
-  "#437cde",
-  "#cd5081",
-  "#858aa4",
-  "#347777",
-  "#9359c8",
-  "#a67962",
-  "#586182",
+  "#196957",
+  "#87b897",
+  "#dfae50",
+  "#eb845b",
+  "#82a7c8",
+  "#c5cbbc",
+  "#74868f",
+  "#b16894",
+  "#99916f",
+  "#446a78",
 ];
+
+function Area({ series, values, average, mean }) {
+  const { format } = useMoney();
+  const [index, point] = useState(null);
+  const active = index ?? series.length - 1;
+  const high = Math.max(...values, 0),
+    low = Math.min(...values, 0);
+  const step = 10 ** Math.floor(Math.log10((high - low || 400) / 4));
+  const interval = Math.ceil((high - low || 400) / 4 / step) * step;
+  const min = Math.floor(low / interval) * interval;
+  const max = Math.max(min + 4 * interval, Math.ceil(high / interval) * interval);
+  const ticks = Array.from({ length: 1 + Math.round((max - min) / interval) }, (_, i) => max - i * interval);
+  const coords = values.map((v, i) => [(i * 100) / (values.length - 1), (100 * (max - v)) / (max - min)]);
+  // Horizontal tangents at each measured value keep interpolation within the data range.
+  const line = coords
+    .map(([x, y], i) => {
+      if (!i) return "M0 " + y;
+      const [px, py] = coords[i - 1],
+        mid = (x + px) / 2;
+      return "C" + mid + " " + py + " " + mid + " " + y + " " + x + " " + y;
+    })
+    .join(" ");
+  const label = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+  function locate(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    point(
+      Math.min(
+        values.length - 1,
+        Math.max(0, Math.round(((e.clientX - r.left) / r.width) * (values.length - 1))),
+      ),
+    );
+  }
+  return (
+    <div className="area-wrap">
+      <div
+        className="area"
+        onPointerDown={locate}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") point(null);
+        }}
+        onPointerMove={locate}
+      >
+        {ticks.map((v, i) => (
+          <div key={i} className="axis" style={{ top: (100 * i) / (ticks.length - 1) + "%" }}>
+            <span>₹{label.format(v / 100)}</span>
+          </div>
+        ))}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".23" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".015" />
+            </linearGradient>
+          </defs>
+          <path d={line + " V100H0Z"} fill="url(#wash)" />
+          <path
+            d={line}
+            stroke="currentColor"
+            strokeWidth="2.6"
+            vectorEffect="non-scaling-stroke"
+            fill="none"
+          />
+        </svg>
+        {average && <i className="gc-mean" style={{ top: (100 * (max - mean)) / (max - min) + "%" }} />}
+        {coords.map(([x, y], i) => (
+          <div
+            key={i}
+            style={{ left: x + "%" }}
+            className={"sample " + (active === i ? "selected" : "")}
+            tabIndex={0}
+            onFocus={() => point(i)}
+            onBlur={() => point(null)}
+            aria-label={monthLabel(series[i].month) + " " + format(values[i])}
+          >
+            <i style={{ top: y + "%" }} />
+            {active === i && (
+              <b
+                style={{
+                  top: y + "%",
+                  translate: i === 0 ? "-16% -145%" : i === values.length - 1 ? "-85% -145%" : "-50% -145%",
+                }}
+              >
+                {format(values[i])}
+              </b>
+            )}
+            <span>{monthLabel(series[i].month).split(" ")[0]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Ring({ list, total, hover, count, caption, highlight, select }) {
+  const { percent } = useMoney();
+
+  return (
+    <div className="mix-ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        {list.map(({ spend }, i) => {
+          const size = total ? (spend / total) * 100 : 0,
+            start = total ? (list.slice(0, i).reduce((n, g) => n + g.spend, 0) / total) * 100 : 0;
+          const gap = Math.min(0.8, size / 4);
+          return (
+            size > 0 && (
+              <circle
+                key={i}
+                onPointerEnter={() => highlight(i)}
+                onPointerLeave={() => highlight(null)}
+                onClick={() => select(i)}
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                pathLength="100"
+                stroke={colors[i]}
+                strokeWidth={hover === i ? 17 : 13}
+                strokeDasharray={size - gap + " " + (100 - size + gap)}
+                strokeDashoffset={-start}
+              />
+            )
+          );
+        })}
+      </svg>
+      <div>
+        {list[hover] ? (
+          <>
+            <b>{percent(list[hover].spend, total)}</b>
+            <small>{list[hover].name}</small>
+          </>
+        ) : (
+          <>
+            <b>{count}</b>
+            <small>{caption}</small>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 export function Spark({ values, prior = [], wide = false }) {
   const low = Math.min(...values, ...prior, 0),
     high = Math.max(...values, ...prior, 1);
@@ -61,7 +200,7 @@ export function Spark({ values, prior = [], wide = false }) {
 }
 function Trend({ series, rows, asOf, go }) {
   const [metric, set] = useState("spend"),
-    [mode, choose] = useState("Monthly"),
+    [mode, choose] = useState("Trend"),
     [average, toggle] = useState(false);
   const { format, hidden } = useMoney();
   const end = series.at(-1)?.month;
@@ -74,7 +213,7 @@ function Trend({ series, rows, asOf, go }) {
   const comparison = pace(rows, end, asOf, metric);
   if (!end) return null;
   return (
-    <section className="gc-box">
+    <section className="gc-box trend-panel">
       <div className="gc-line">
         <h2>
           <ChartNoAxesColumn />
@@ -85,7 +224,7 @@ function Trend({ series, rows, asOf, go }) {
           label="Chart type"
           value={mode}
           change={choose}
-          options={["Monthly", "Pace", "By category"].map((v) => [v, v])}
+          options={["Trend", "Monthly", "Pace", "By category"].map((v) => [v, v])}
         />
       </div>
       {mode !== "By category" && (
@@ -120,56 +259,60 @@ function Trend({ series, rows, asOf, go }) {
         </>
       ) : (
         <>
-          <div className="gc-bars">
-            {average && mode === "Monthly" && (
-              <div className="gc-mean" style={{ bottom: ((mean - low) / span) * 100 + "%" }} />
-            )}
-            {series.map((m, i) => {
-              const stacked = mode === "By category",
-                n = stacked ? m.spend : values[i];
-              return (
-                <div
-                  className="gc-col"
-                  key={m.month}
-                  tabIndex={0}
-                  aria-label={monthLabel(m.month) + " · " + format(n)}
-                >
-                  <div className="gc-track">
-                    <i
-                      style={{
-                        height:
-                          (Math.abs(n) / (stacked ? Math.max(1, ...series.map((x) => x.spend)) : span)) *
-                            100 +
-                          "%",
-                        bottom: stacked ? "0" : ((Math.min(0, n) - low) / span) * 100 + "%",
-                      }}
-                    >
+          {mode === "Trend" ? (
+            <Area {...{ series, values, average, mean }} />
+          ) : (
+            <div className="gc-bars">
+              {average && mode === "Monthly" && (
+                <div className="gc-mean" style={{ bottom: ((mean - low) / span) * 100 + "%" }} />
+              )}
+              {series.map((m, i) => {
+                const stacked = mode === "By category",
+                  n = stacked ? m.spend : values[i];
+                return (
+                  <div
+                    className="gc-col"
+                    key={m.month}
+                    tabIndex={0}
+                    aria-label={monthLabel(m.month) + " · " + format(n)}
+                  >
+                    <div className="gc-track">
+                      <i
+                        style={{
+                          height:
+                            (Math.abs(n) / (stacked ? Math.max(1, ...series.map((x) => x.spend)) : span)) *
+                              100 +
+                            "%",
+                          bottom: stacked ? "0" : ((Math.min(0, n) - low) / span) * 100 + "%",
+                        }}
+                      >
+                        {stacked &&
+                          m.groups.map((g) => (
+                            <span
+                              key={g.name}
+                              style={{
+                                flex: g.spend,
+                                background: colors[categories.indexOf(g.name) % colors.length],
+                              }}
+                            />
+                          ))}
+                      </i>
+                    </div>
+                    <span>{monthLabel(m.month).split(" ")[0]}</span>
+                    <div className="gc-tip">
+                      {monthLabel(m.month)} · {format(n)}
                       {stacked &&
                         m.groups.map((g) => (
-                          <span
-                            key={g.name}
-                            style={{
-                              flex: g.spend,
-                              background: colors[categories.indexOf(g.name) % colors.length],
-                            }}
-                          />
+                          <div key={g.name}>
+                            {g.name} · {format(g.spend)}
+                          </div>
                         ))}
-                    </i>
+                    </div>
                   </div>
-                  <span>{monthLabel(m.month).split(" ")[0]}</span>
-                  <div className="gc-tip">
-                    {monthLabel(m.month)} · {format(n)}
-                    {stacked &&
-                      m.groups.map((g) => (
-                        <div key={g.name}>
-                          {g.name} · {format(g.spend)}
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
           {mode === "By category" && (
             <div className="gc-legend">
               {categories.map((c, i) => (
@@ -184,7 +327,7 @@ function Trend({ series, rows, asOf, go }) {
             <small>
               {monthLabel(series[0].month)} – {monthLabel(end)}
             </small>
-            {mode === "Monthly" && (
+            {mode !== "By category" && (
               <button aria-pressed={average} onClick={() => toggle(!average)}>
                 {average ? "Hide average · " + format(mean) : "Show average"}
               </button>
@@ -199,6 +342,7 @@ function Trend({ series, rows, asOf, go }) {
   );
 }
 function Mix({ items, open }) {
+  const [hover, highlight] = useState(null);
   const { format, percent, hidden } = useMoney();
   const [view, set] = useState("Categories");
   const totals = summarize(items);
@@ -207,18 +351,24 @@ function Mix({ items, open }) {
   if (groups.length > 5)
     slices.push({ name: "Other categories", spend: groups.slice(5).reduce((n, g) => n + g.spend, 0) });
   const ranges = [0, 50000, 200000, 500000, Infinity];
-  const distribution = ranges
-    .slice(1)
-    .map((max, i) => ({
-      ...summarize(items.filter((r) => transaction(r).spend >= ranges[i] && transaction(r).spend < max)),
-      name: ["Under ₹500", "₹500 – ₹1,999", "₹2,000 – ₹4,999", "₹5,000+"][i],
-    }));
+  const distribution = ranges.slice(1).map((max, i) => ({
+    ...summarize(items.filter((r) => transaction(r).spend >= ranges[i] && transaction(r).spend < max)),
+    name: ["Under ₹500", "₹500 – ₹1,999", "₹2,000 – ₹4,999", "₹5,000+"][i],
+  }));
   const list = view === "Sizes" ? distribution : slices;
+  function select(i) {
+    if (view === "Sizes")
+      open(null, i, {
+        min: String(ranges[i] / 100),
+        max: i === 3 ? "" : String((ranges[i + 1] - 1) / 100),
+      });
+    else open(list[i].name, i);
+  }
   const flow = [totals.spend, totals.net, totals.cashNet];
   const min = Math.min(0, ...flow),
     span = Math.max(0, ...flow) - min || 1;
   return (
-    <section className="gc-box">
+    <section className="gc-box mix-panel">
       <div className="gc-line">
         <h2>Spending mix</h2>
         <Choice
@@ -272,39 +422,44 @@ function Mix({ items, open }) {
         </div>
       ) : (
         <>
-          <div className="gc-strip">
-            {list.map((g, i) => (
-              <span key={i} style={{ flex: g.spend, background: colors[i] }} />
-            ))}
+          <div className="mix-body">
+            <Ring
+              highlight={highlight}
+              select={select}
+              list={list}
+              total={totals.spend}
+              hover={hover}
+              count={view === "Sizes" ? totals.count : groups.length}
+              caption={view === "Sizes" ? "Purchases" : groups.length === 1 ? "Category" : "Categories"}
+            />
+            <div className="mix-list">
+              {list.map((g, i) => (
+                <button
+                  className="gc-mix"
+                  onMouseEnter={() => highlight(i)}
+                  onMouseLeave={() => highlight(null)}
+                  onFocus={() => highlight(i)}
+                  onBlur={() => highlight(null)}
+                  key={i}
+                  onClick={() => select(i)}
+                >
+                  <i style={{ background: colors[i] }} />
+                  <span>
+                    {g.name}
+                    {view === "Sizes" ? " · " + g.count : ""}
+                  </span>
+                  <b>{format(g.spend)}</b>
+                  <small>{percent(g.spend, totals.spend)}</small>
+                </button>
+              ))}
+            </div>
           </div>
-          {list.map((g, i) => (
-            <button
-              className="gc-mix"
-              key={i}
-              onClick={() =>
-                view === "Sizes"
-                  ? open(null, i, {
-                      min: String(ranges[i] / 100),
-                      max: i === 3 ? "" : String((ranges[i + 1] - 1) / 100),
-                    })
-                  : open(g.name, i)
-              }
-            >
-              <i style={{ background: colors[i] }} />
-              <span>
-                {g.name}
-                {view === "Sizes" ? " · " + g.count : ""}
-              </span>
-              <b>{format(g.spend)}</b>
-              <small>{percent(g.spend, totals.spend)}</small>
-            </button>
-          ))}
         </>
       )}
     </section>
   );
 }
-export default function Charts({ items, series, matching, asOf, go, drill }) {
+export default function Charts({ items, series, matching, asOf, go, drill, inspect }) {
   function open(name, i, options) {
     const categories =
       i === 5
@@ -312,7 +467,8 @@ export default function Charts({ items, series, matching, asOf, go, drill }) {
             .slice(5)
             .map((g) => g.name)
         : [name];
-    drill(options || { category: categories.map((c) => (c === "—" ? "Unspecified" : c)) });
+    if (options) drill(options);
+    else inspect({ name, criteria: { category: categories.map((c) => (c === "—" ? "Unspecified" : c)) } });
   }
   return (
     <div className="gc-grid">

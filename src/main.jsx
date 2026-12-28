@@ -16,3 +16,5 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 }
 
 import "./modern/modern.css";
+
+import "./modern/landscape.css";

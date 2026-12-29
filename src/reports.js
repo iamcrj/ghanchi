@@ -111,3 +111,35 @@ export function budgetStats(spend, limit, elapsed, days) {
   return { remaining, daily: elapsed < days ? Math.max(0, remaining) / (days - elapsed) : null,
     projected: elapsed ? Math.round(spend / elapsed * days) : null };
 }
+
+// Subscription status describes recorded payment activity, not provider account access.
+export function subscriptionStatus(charges, asOf) {
+  const payments = charges.filter(r => r.amount > 0 && r.date <= asOf)
+    .sort((a,b) => b.date.localeCompare(a.date));
+  const months = new Set(payments.map(monthOf));
+  const last = payments[0];
+  const summary = { last:last?.date, count:payments.length, months:months.size };
+  if (months.size < 3) return {...summary, status:"Limited history"};
+
+  // Anchor the pattern at the last payment so a stopped service remains detectable.
+  // Accept an interrupted run if three consecutive, similarly timed charges
+  // occurred within the last six months of its payment history.
+  const recent = payments.filter(r => monthOf(r) >= shiftMonth(monthOf(last), -5));
+  let typicalDay;
+  for (let offset=0; offset<=3 && !typicalDay; offset++) {
+    const end = shiftMonth(monthOf(last), -offset);
+    const start = shiftMonth(end,-2);
+    typicalDay = regularWindow(recent.filter(r => monthOf(r)>=start && monthOf(r)<=end));
+  }
+  if (!typicalDay) return {...summary,status:"Irregular"};
+
+  const dueIn = m => m + "-" + pad(Math.min(typicalDay,daysIn(m)));
+  const next = shiftMonth(monthOf(last),1);
+  const due = dueIn(next);
+  const status = asOf <= due ? "Active" : asOf <= dueIn(shiftMonth(next,1)) ? "Possible gap" : "Not active";
+  const missingMonths = [];
+  for (let m=monthOf(payments.at(-1)); m<=asOf.slice(0,7); m=shiftMonth(m,1)) {
+    if (!months.has(m) && dueIn(m)<asOf) missingMonths.push(m);
+  }
+  return {...summary,status,due,missingMonths};
+}

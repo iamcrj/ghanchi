@@ -1,8 +1,6 @@
 import {BreakdownCard} from "./BreakdownCard"
 import Transactions from "./Transactions.jsx";
 import SpendingInsights from "./SpendingInsights.jsx";
-import { useReminders } from "./useReminders.js";
-import { digest } from "./reminders.js";
 import Pivot from "./Pivot.jsx";
 import PreviewList from "./PreviewList.jsx";
 import TransactionIcon from "./TransactionIcon.jsx";
@@ -63,11 +61,12 @@ function dateLabel(date, full = false) {
 }
 
 export default function RedesignedDashboard({ rows, loading, error, savedAt, onRefresh, settings, classic }) {
-  const reminders = useReminders(rows, settings.hidden, settings.autoHide);
   const { format: money, percent: rate } = useMoney();
   const [view, setView] = useState("Overview");
   const [recapYear, setRecapYear] = useState("");
-  function navigate(item) {
+  const [preset, setPreset] = useState(null);
+  function navigate(item, filters = null) {
+    setPreset(filters);
     setRecapYear("");
     setView(item);
   }
@@ -143,11 +142,6 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
       <div className="redesign-actions"><button onClick={classic}>Try 2.0</button><div className="redesign-refresh-control"><button className="redesign-icon-button" disabled={loading} onClick={onRefresh} aria-label="Refresh data"><Icon name="refresh" /></button><button className="redesign-info-button" popoverTarget="redesign-refresh-note" aria-label="About cached data"><Icon name="info" /></button></div><div id="redesign-refresh-note" className="redesign-refresh-note" popover="auto">Cached data. Refresh for the latest expenses.{savedAt && <div>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</div>}</div></div>
     </div></header>
     <main className="redesign-wrap redesign-main">
-      {!!reminders.alerts.length && <section className="redesign-card reminder-banner" role="status">
-        <strong>Spending reminders</strong>
-        {reminders.alerts.map(rule => <p key={rule.id}>{digest(rows, rule, new Date(), settings.hidden)}</p>)}
-        <button onClick={reminders.dismiss}>Dismiss</button>
-      </section>}
       {loading && <div role="status" className="refresh-status">Refreshing expenses…</div>}
       {error && <div role="alert" className="refresh-status">Refresh failed. Showing saved expenses.<button onClick={onRefresh}>Retry</button></div>}
       <h1>{view === "Overview" ? "Expense overview" : view}</h1>
@@ -157,10 +151,10 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
             filters={[category,subType,merchant,payment].filter(Boolean)} clear={clear}
             first={rows.at(-1).date} last={latest.date} /> : <p>No expenses yet.</p>)}
         {view === "Cards" && <Cards rows={rows} months={months} defaultMonth={defaultMonth} />}
-        {view === "Transactions" && <Transactions rows={rows} defaultMonth={defaultMonth} />}
-        {view === "Insights" && <SpendingInsights rows={rows} months={months} />}
+        {view === "Transactions" && <Transactions rows={rows} defaultMonth={defaultMonth} preset={preset} />}
+        {view === "Insights" && <SpendingInsights rows={rows} months={months} openTransactions={filters=>{navigate("Transactions",filters);window.scrollTo(0,0)}} />}
         {view === "More" && <More advanced={<>{filters}<Pivot rows={filteredRows} /></>} recapYear={recapYear} rows={rows} asOf={latest?.date} settings={{...settings, onRefresh, savedAt, loading,
-          reminders, latestMonth, changeLatestMonth, failed: settings.failed || monthFailed}} />}
+          latestMonth, changeLatestMonth, failed: settings.failed || monthFailed}} />}
       </section> : <>
       {filters}
       <div className="redesign-kpis" role="group" aria-label="Spending summary">

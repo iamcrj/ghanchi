@@ -1,14 +1,10 @@
-import {SelectField} from "./modern/Controls"
 import { useEffect, useState } from "react";
 import { cacheStatus, clearExpenseCache } from "./expenses.js";
 import "./Settings.css";
-import { digest, nextDue, topics } from "./reminders.js";
-import { notify } from "./useReminders.js";
 import DataChecks from "./DataChecks.jsx";
 
 const icons = {
   preferences: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
-  bell: "M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
   system: "M3 4h18v13H3zM12 17v4m-4 0h8",
@@ -39,96 +35,6 @@ function Switch({ label, description, value, save }) {
     <span><strong>{label}</strong><span>{description}</span></span>
     <input type="checkbox" role="switch" aria-label={label} checked={value} onChange={e => save(e.target.checked)} />
   </label>;
-}
-
-const weekdays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const initialRule = { topic:"month", frequency:"daily", time:"20:00", weekday:0, day:1, enabled:true };
-
-function Notifications({ reminders, rows, hidden, autoHide }) {
-  const { rules, system, details, error, update } = reminders;
-  const [draft, setDraft] = useState(null);
-  const [message, setMessage] = useState("");
-  const [permission, setPermission] = useState(window.Notification?.permission);
-  const categories = [...new Set(rows.map(row => row.category))].sort();
-  const mask = hidden || autoHide;
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const install = ios && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
-  useEffect(() => {
-    const sync = () => setPermission(window.Notification?.permission);
-    window.addEventListener("focus", sync);
-    return () => window.removeEventListener("focus", sync);
-  }, []);
-  async function device(enabled) {
-    setMessage("");
-    if (!enabled) return update({ system:false, details:false });
-    try {
-      const result = await Notification.requestPermission();
-      setPermission(result);
-      if (result === "granted") update({ system:true });
-      else setMessage("In-app reminders are still available.");
-    } catch { setMessage("This browser couldn’t enable device notifications."); }
-  }
-  async function test() {
-    try {
-      await notify("Your GhanChi reminders are ready.", "ghanchi-test");
-      setMessage("Test sent. Check your device’s notification centre.");
-    } catch { setMessage("Couldn’t send a test. Check site permissions and try the installed app."); }
-  }
-  function submit(event) {
-    event.preventDefault();
-    const rule = { ...draft, id:draft.id || crypto.randomUUID?.() || String(Date.now()), since:Date.now() };
-    if (rule.topic !== "category") delete rule.category;
-    if (update({ rules:draft.id ? rules.map(r => r.id === rule.id ? rule : r) : [...rules, rule] })) setDraft(null);
-  }
-  const change = patch => setDraft({...draft, ...patch});
-  return <Group icon="bell" title="Notifications">
-    <p>Reminders use your device’s local time and the expenses loaded in GhanChi. Keep the app open for scheduled delivery. If it’s closed or suspended, you’ll get the latest summary when you return.</p>
-    <div className="reminder-options">
-      {install ? <p>On iPhone or iPad, add GhanChi to your Home Screen and open it there to enable device notifications.</p> :
-        !permission ? <p>Only in-app reminders are available in this browser.</p> :
-        permission === "denied" ? <p>Device notifications are blocked. Allow them in your browser’s site settings. In-app reminders still work.</p> :
-        <Switch label="Device notifications" description="Also send reminders to this device’s notification centre." value={system && permission === "granted"} save={device} />}
-      {system && permission === "granted" && <>
-        <Switch label="Show spending details" description={mask ? "Your privacy settings keep notification details hidden." : "Amounts and category names may appear on your lock screen."} value={details} save={value => update({details:value})} />
-        <button onClick={test}>Send test notification</button>
-      </>}
-      {message && <p role="status">{message}</p>}
-    </div>
-    <strong>In-app reminders · {rules.filter(r => r.enabled).length} active</strong>
-    {rules.map(rule => <div key={rule.id} className="reminder-item">
-      <Switch label={rule.topic === "category" ? rule.category + " this month" : topics[rule.topic]}
-        description={(rule.frequency === "daily" ? "Daily" : rule.frequency === "weekly" ? "Every " + weekdays[rule.weekday] : "Monthly on day " + rule.day) + " · " + rule.time +
-          (rule.enabled ? " · Next " + new Date(nextDue(rule, rule.since)).toLocaleDateString("en-IN",{day:"numeric",month:"short"}) : " · Paused")}
-        value={rule.enabled} save={enabled => update({rules:rules.map(r => r.id === rule.id ? {...r, enabled, since:Date.now()} : r)})} />
-      <div className="pref-actions">
-        <button disabled={!!draft} onClick={() => setDraft(rule)}>Edit</button>
-        <button className="pref-danger" disabled={!!draft} onClick={() => update({rules:rules.filter(r => r.id !== rule.id)})}><Mark name="trash" />Remove</button>
-      </div>
-    </div>)}
-    {!draft ? <div className="pref-actions"><button className="pref-primary" onClick={() => setDraft({...initialRule,category:categories[0]})}>+ Add reminder</button></div> :
-      <form className="reminder-form" onSubmit={submit}>
-        <label>Summary<SelectField aria-label="Summary" value={draft.topic} onChange={e => change({topic:e.target.value, category:draft.category || categories[0]})}>
-          {Object.entries(topics).map(([value,label]) => <option key={value} value={value} disabled={value === "category" && !categories.length}>{label}</option>)}
-        </SelectField></label>
-        {draft.topic === "category" && <label>Category<SelectField aria-label="Category" required value={draft.category} onChange={e => change({category:e.target.value})}>
-          {!categories.includes(draft.category) && <option value={draft.category}>{draft.category}</option>}
-          {categories.map(c => <option key={c}>{c}</option>)}
-        </SelectField></label>}
-        <label>Repeat<SelectField aria-label="Repeat" value={draft.frequency} onChange={e => change({frequency:e.target.value})}>
-          <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-        </SelectField></label>
-        {draft.frequency === "weekly" && <label>Weekday<SelectField aria-label="Weekday" value={draft.weekday} onChange={e => change({weekday:Number(e.target.value)})}>
-          {weekdays.map((day,i) => <option value={i} key={day}>{day}</option>)}
-        </SelectField></label>}
-        {draft.frequency === "monthly" && <label>Day of month<SelectField aria-label="Day of month" value={draft.day} onChange={e => change({day:Number(e.target.value)})}>
-          {Array.from({length:31},(_,i) => <option key={i}>{i+1}</option>)}
-        </SelectField>{draft.day > 28 && <small>Uses the last day in shorter months.</small>}</label>}
-        <label>Local time<input required type="time" value={draft.time} onChange={e => change({time:e.target.value})} /></label>
-        <div className="reminder-preview"><strong>In-app preview</strong><p>{digest(rows, draft, new Date(), hidden)}</p></div>
-        <div className="pref-actions"><button type="button" onClick={() => setDraft(null)}>Cancel</button><button className="pref-primary">Save reminder</button></div>
-      </form>}
-    {error && <p role="alert">{error}</p>}
-  </Group>;
 }
 
 function DataSettings({ rows, savedAt, loading, onRefresh }) {
@@ -234,7 +140,6 @@ export default function Settings({ layout, dark, saveDark, hidden, saveHidden, a
       <Switch label="Hide when away" description="Hide amounts when you switch tabs or minimize the app. Turn off Hide amounts to reveal them again." value={autoHide} save={saveAutoHide} />
       <p>Labels and charts remain visible. These controls don’t restrict access to stored data or the API.</p>
     </Group>
-    <Notifications reminders={data.reminders} rows={data.rows} hidden={hidden} autoHide={autoHide} />
     <DataSettings key={data.savedAt} {...data} />
     <Install install={install} setInstall={setInstall} />
     </>}

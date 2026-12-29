@@ -1,11 +1,10 @@
 import RowSummary from "./modern/RowActions";
-import {ledgerFilters} from "./modern/data";
 import {SelectField} from "./modern/Controls"
 import {Swipe} from "./modern/Controls"
 import {recent} from "./modern/data"
 import { useEffect, useRef, useState } from "react";
 import { monthOf, summarize, transaction } from "./analytics.js";
-import { monthLabel, paymentPatterns } from "./reports.js";
+import { monthLabel, subscriptionStatus } from "./reports.js";
 import { useMoney, useSetting } from "./preferences.js";
 import { dimensions, grouped, initial, labelOf, lifestyle, matchingTransactions, opportunities, parseQuery, timeline, unusual } from "./explorer.js";
 import TransactionIcon from "./TransactionIcon.jsx";
@@ -20,7 +19,6 @@ const modes = {
   Subscriptions:"m16 2 4 4-4 4M20 6H8a5 5 0 0 0-5 5m5 11-4-4 4-4M4 18h12a5 5 0 0 0 5-5",
 };
 const icons = {...modes,Search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
-  Save:"M6 3h12v18l-6-4-6 4z",
   Filters:"M3 6h18M6 12h12M9 18h6",Down:"m6 9 6 6 6-6"};
 const statusOptions = {all:"All payments",earned:"With cashback",none:"No cashback",refunds:"Refunded"};
 const count = n => n + (n === 1 ? " transaction" : " transactions");
@@ -50,33 +48,6 @@ function Multi({label,values,options,change}) {
   </details>;
 }
 
-function Saved({filters,apply}) {
-  const [views] = useSetting("views",[]);
-  const [saved,save,failed] = useSetting("transactionFilters",[]);
-  const [name,setName] = useState("");
-  const duplicate = saved.some(item=>item.name===name.trim());
-  return <details className="tx-save">
-    <summary><Icon name="Save"/>Saved filters · {saved.length + views.length}<Icon name="Down"/></summary>
-    {views.length>0 && <div className="tx-chips">{views.map((v,i)=>
-      <button key={i} onClick={()=>apply({...initial,...ledgerFilters(v)})}>{Object.values(v).filter(Boolean).join(" · ")}</button>)}</div>}
-    <form onSubmit={e=>{
-      e.preventDefault();
-      if (!duplicate && name.trim()) {
-        save([...saved,{name:name.trim(),filters}]);
-        setName("");
-      }
-    }}>
-      <input maxLength={50} aria-label="Filter name" placeholder="Name these filters" value={name} onChange={e=>setName(e.target.value)}/>
-      <button disabled={duplicate || !name.trim()}>Save filters</button>
-    </form>
-    <p>{failed ? "Unable to save to this browser." : duplicate ? "Choose a different name." : "Saved on this device, including the search text."}</p>
-    <div className="tx-chips">{saved.map(item=><span key={item.name}>
-      <button onClick={()=>apply({...initial,...item.filters})}>{item.name}</button>
-      <button aria-label={"Delete "+item.name} onClick={()=>save(saved.filter(x=>x!==item))}>×</button>
-    </span>)}</div>
-  </details>;
-}
-
 function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   const [open,setOpen] = useState(false);
   const panel = useRef(null);
@@ -84,7 +55,7 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   useEffect(() => {
     if (modern && !open) return;
     function dismissMenus(event) {
-      const menus = panel.current.querySelectorAll(".tx-multi[open], .tx-save[open]");
+      const menus = panel.current.querySelectorAll(".tx-multi[open]");
       for (const menu of menus) {
         if (!menu.contains(event.target)) menu.open = false;
       }
@@ -106,18 +77,14 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
       <button onClick={()=>{undo(f);apply({...initial,period:""})}}>Reset</button>
       {previous && <button onClick={()=>{apply(previous);undo(null)}}>Undo reset</button>}
     </div>
-    {(!modern||open)&&<><div className="tx-presets">
-      <Saved filters={f} apply={apply}/>
-    </div>
-    <div className="tx-controls">
+    {(!modern||open)&&<div className="tx-controls">
       <Pick label="Period" options={{"":"All time",...Object.fromEntries(months.map(m=>[m,monthLabel(m)])),...(rules.period ? {[rules.period]:monthLabel(rules.period)}:{})}}
         value={period} change={v=>update({period:v,start:"",end:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}/>
       <Pick label="Payment filter" options={statusOptions} value={rules.status || f.status}
         change={v=>update({status:v,query:f.query.replace(/\b(?:with )?(no cashback|zero cashback|cashback only|with cashback|refunds?|refunded)\b/gi,"")})}/>
       <Pick label="Sort by" options={{new:"Newest first",old:"Oldest first",spend:"Highest amount",low:"Lowest amount",cashback:"Cashback",rate:"Cashback rate",net:"Net spend"}} value={f.sort} change={sort=>update({sort})}/>
       <Pick label="Group by" options={{none:"No grouping",date:"Day",month:"Month",merchant:"Merchant",category:"Category",payment:"Payment source"}} value={f.group} change={group=>update({group})}/>
-    </div>
-    </>}
+    </div>}
     {open && <div className="tx-advanced">
       <div className="tx-controls">
         {Object.entries({start:"From",end:"To",min:"Minimum ₹",max:"Maximum ₹"}).map(([key,label])=>{
@@ -132,6 +99,7 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
         <Multi key={k} label={label} values={f[k]} options={[...new Set(rows.map(r=>labelOf(r,k)))].sort()} change={values=>update({[k]:values})}/>)}</div>
     </div>}
     <div className="tx-chips">
+      {f.priority && <button onClick={()=>update({priority:""})}>{f.priority} ×</button>}
       {modern&&!open&&period&&<button onClick={()=>update({period:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}>{monthLabel(period)} ×</button>}
       {modern&&!open&&f.status!=="all"&&<button onClick={()=>update({status:"all"})}>{statusOptions[f.status]} ×</button>}
       {chips}
@@ -188,17 +156,22 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
   </div>;
 }
 
-function Drill({title,note,value,entries}) {
+function Drill({title,note,value,entries,status}) {
   const [open,setOpen] = useState(false);
   return <details className="tx-drill" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary><span><strong>{title}</strong><span>{note}</span></span><b>{value}</b><Icon name="Down"/></summary>
+    <summary>
+      <span>
+        <strong>{title}{status && <em className="tx-status" data-status={status}>{status}</em>}</strong>
+        <span>{note}</span>
+      </span>
+      <b>{value}</b><Icon name="Down"/>
+    </summary>
     {open && <Ledger rows={entries}/>}
   </details>;
 }
 
 function Insights({mode,entries,rows}) {
   const {format,percent} = useMoney();
-  const [reviews,saveReviews,failed] = useSetting("subscriptionReviews",[]);
   const latest = rows[0].date;
   const months = timeline(entries,latest);
   if (mode==="Alerts") {
@@ -249,30 +222,29 @@ function Insights({mode,entries,rows}) {
         value={format(g.spend)} entries={g.entries}/>)}
     </>;
   }
-  const {active,review} = paymentPatterns(rows,latest);
-  const subscriptions = entries.filter(r=>/subscription|\bott\b|membership/i.test([r.category,r.subType,r.description].join(" ")));
-  const groups = grouped(subscriptions.map(row=>({...row,service:row.merchant || row.description})),"service");
+  const isSubscription = r => /subscription|\bott\b|membership/i.test([r.category,r.subType,r.description].join(" "));
+  const service = r => r.merchant || r.description;
+  const history = rows.filter(isSubscription);
+  const groups = grouped(entries.filter(isSubscription).map(row=>({...row,service:service(row)})),"service");
   return <>
-    <p>Review subscription charges against services you still use. Payments alone can’t show usage. Your review status stays on this device.</p>
-    {failed && <p>Could not save the review status.</p>}
     {groups.map(g=>{
-      const matches = bill=>bill.history.some(r=>g.entries.some(e=>e.txnId===r.txnId));
-      const bill = active.find(matches);
-      const state = bill ? "Expected "+bill.due : review.some(matches) ? "Gap detected" : "No confirmed schedule";
-      const status = reviews.find(r=>r.name===g.name)?.status || "Review";
-      return <div className="tx-service" key={g.name}>
-        <Drill title={g.name} note={state+" · "+count(g.count)} entries={g.entries} value={format(g.spend)}/>
-        <Pick label="Usage" value={status} options={{Review:"To review",Using:"Still using",Unused:"Possibly unused",Cancelled:"Cancelled"}}
-          change={status=>saveReviews([...reviews.filter(r=>r.name!==g.name),{name:g.name,status}])}/>
-      </div>;
+      const bill = subscriptionStatus(history.filter(r=>service(r)===g.name), latest);
+      return <Drill key={g.name} title={g.name} status={bill.status}
+        note={`Last paid ${bill.last ?? "—"} · Expected ${bill.due ?? "—"}`}
+        entries={g.entries} value={format(g.spend)}/>;
     })}
+    <details className="tx-status-help">
+      <summary>How status is estimated <Icon name="Down"/></summary>
+      <p>Three monthly charges around the same day establish a pattern. Active means the next expected date has not passed. One missed date suggests a possible gap. Two or more suggest the subscription is no longer active.</p>
+      <p>Limited history means fewer than three paid months. Irregular means no recent monthly pattern was found. Only your provider can confirm cancellation.</p>
+    </details>
     {!groups.length && <p>No subscription charges found in these results.</p>}
   </>;
 }
 
 export default function Transactions({rows,defaultMonth,go,preset,compact,rememberActivity}) {
   const modern=!!go
-  const [expanded,expand]=useState(false)
+  const [expanded,expand]=useState(!!preset?.priority)
   const [simple,changeDensity]=useSetting("simpleLedger",null)
   const concise=simple??compact
   function similar(r,merchant){
@@ -289,7 +261,7 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
   const entries = matchingTransactions(rows,filters,defaultMonth);
   const periodError = filters.start && filters.end && filters.start>filters.end;
   const invalid = periodError || Number(filters.min)<0 || Number(filters.max)<0 || (filters.max!=="" && Number(filters.min)>Number(filters.max));
-  const limited=modern&&mode==="Activity"&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
+  const limited=modern&&mode==="Activity"&&!filters.priority&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
   const visible=limited?recent(entries,rows[0]?.date):entries
   const groups = grouped(visible,filters.group);
   const total=summarize(visible)

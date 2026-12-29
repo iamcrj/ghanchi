@@ -8,23 +8,19 @@
 .tx :is(button,select,input,summary):focus-visible { outline:2px solid var(--r-purple); outline-offset:2px }
 .tx .tx-field select { appearance:none; -webkit-appearance:none; field-sizing:fixed; width:100%; max-width:none; text-overflow:ellipsis }
 .tx-field { display:grid; gap:6px; min-width:0; font-size:12px; font-weight:550; color:var(--muted) }
-.tx-searchbar,.tx-heading,.tx-heading h2,.tx-presets,.tx-chips,.tx-save form,.tx-service { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.tx-searchbar,.tx-heading,.tx-heading h2,.tx-chips { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
 .tx-searchbar label { flex:1 1 260px; position:relative; min-width:0 }
 .tx-searchbar button { flex:0 0 auto }
 .tx-searchbar label svg { position:absolute; top:12px; left:13px; color:var(--r-purple) }
 .tx-searchbar input { padding-left:40px }
 .tx .tx-searchbar button:first-of-type { background:#5546d8; color:white; border-color:transparent }
-.tx-presets { margin:12px 0 18px; justify-content:space-between }
-.tx-presets details[open] { width:100%; padding:10px; border-radius:12px; background:var(--r-bg) }
-.tx-presets details[open] summary { margin-bottom:10px }
-.tx-presets summary { color:var(--r-purple); font-weight:600; font-size:12px }
 .tx p { color:var(--muted); font-size:13px; line-height:1.6 }
 .tx summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:7px; min-height:32px }
 .tx summary::-webkit-details-marker { display:none }
 .tx summary > svg:last-child { width:16px; color:var(--r-muted) }
 .tx details[open] > summary > svg:last-child { transform:rotate(180deg) }
-.tx-save input { flex:1 1 175px }
 .tx-controls,.tx-totals,.tx-detail { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.tx-searchbar + .tx-controls { margin-top:16px }
 .tx-advanced { padding-top:14px; margin-top:16px; border-top:1px solid var(--r-rule) }
 .tx-advanced .tx-controls + .tx-controls { margin-top:14px; align-items:start }
 .tx-multi { border:1px solid var(--r-rule); border-radius:12px; padding:4px 10px }
@@ -55,8 +51,6 @@
 .tx-detail { color:var(--muted); font-size:12px }
 .tx-detail strong { display:block; color:var(--r-ink); margin-top:4px }
 .tx .tx-more { width:100%; color:var(--r-purple); background:var(--r-soft); border:none }
-.tx-service .tx-drill { flex:1 1 340px }
-.tx-service { margin-bottom:12px }
 @media(max-width:990px) {
   .tx .tx-modes button { flex-direction:column; height:56px; gap:4px; font-size:12px }
 }
@@ -86,3 +80,22 @@
   .redesign-header-nav button { font-size:10px }
   .tx-modes { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+.tx-drill strong:has(.tx-status) { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px }
+.tx .tx-status {
+  --status-color:var(--r-muted);
+  display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:99px;
+  font-family:inherit; font-style:normal; font-weight:600; font-size:11px;
+  line-height:1.3; white-space:nowrap; color:var(--status-color);
+  background:color-mix(in srgb,var(--status-color) 11%,var(--r-surface));
+}
+.tx-status::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor }
+.tx .tx-status[data-status="Active"] { --status-color:#08734e }
+.tx .tx-status[data-status="Not active"] { --status-color:#af3e4d }
+.tx .tx-status[data-status="Possible gap"] { --status-color:#945809 }
+.tx .tx-status[data-status="Irregular"] { --status-color:#455eae }
+.dark .tx .tx-status[data-status="Active"] { --status-color:#75e3bd }
+.dark .tx .tx-status[data-status="Not active"] { --status-color:#ffabb4 }
+.dark .tx .tx-status[data-status="Possible gap"] { --status-color:#ffd386 }
+.dark .tx .tx-status[data-status="Irregular"] { --status-color:#b6c7ff }
+.tx .tx-status-help summary { font-weight:600; color:var(--r-purple); justify-content:space-between }

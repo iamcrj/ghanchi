@@ -16,10 +16,10 @@ Enable **More → Settings → Always show current month** to default to the new
 ## Transactions
 
 - Search notes, categories, merchants and sources. Smart search uses local keyword rules. Relative months use the latest transaction date.
-- Use Filters for inclusive date and amount ranges and multi-select categories, subcategories, merchants and payment sources. Saved filters include your search text and stay in this browser. Reset returns to all history.
+- Use Filters for inclusive date and amount ranges and multi-select categories, subcategories, merchants and payment sources. Filters last for the current session.
 - Alerts compare purchases with category medians and flag monthly increases of at least 25%. Lifestyle groups expenses by label. Timeline highlights months with the highest spend and cashback.
 - Cashback estimates use observed rates from at least three purchases per card and exclude refunded transactions. They cannot account for future offers, eligibility or reward caps.
-- Subscriptions shows charges and recent payment patterns. Mark usage manually. Review labels are saved locally and do not cancel or change a subscription.
+- Subscriptions shows charges, detected monthly schedules and possible payment gaps. A missing record does not confirm a missed payment.
 
 ## Expense data model
 

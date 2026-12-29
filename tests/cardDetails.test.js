@@ -1,4 +1,5 @@
 import test from "node:test";
+import { mostUsedCard } from "../src/cardStats.js";
 import assert from "node:assert/strict";
 import { cardDirectory, cycleDates, sourceTypes, statements } from "../src/cardDetails.js";
 
@@ -38,4 +39,15 @@ test("type breakdown preserves unknown sources and all recorded spending", () =>
   assert.equal(groups.find(g=>g.type==="Unclassified").count,2);
   assert.equal(groups.reduce((sum,g)=>sum+g.spend,0),60000);
   assert.equal(cardDirectory(undefined).size,0);
+});
+
+test("the most-used card takes priority over higher spend, bank activity and unspecified sources", () => {
+  const bank = {name:"Three", count:30, spend:30000};
+  const debit = {name:"Two", count:6, spend:1000};
+  const credit = {name:"One", count:5, spend:9000};
+  const unknown = {name:"—", count:50, spend:90000};
+  assert.equal(mostUsedCard([bank, credit, debit, unknown],cards),debit);
+  assert.equal(mostUsedCard([{...debit,count:5}, credit],cards),credit);
+  assert.equal(mostUsedCard([bank,unknown],cards),bank);
+  assert.equal(mostUsedCard([],cards),undefined);
 });

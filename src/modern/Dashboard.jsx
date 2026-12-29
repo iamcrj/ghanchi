@@ -29,8 +29,6 @@ import { useSetting } from "../preferences";
 import { monthOf, spendingOptions } from "../analytics";
 import { monthLabel } from "../reports";
 import { dimensions } from "../explorer";
-import { useReminders } from "../useReminders";
-import { digest } from "../reminders";
 import { Modern } from "./context";
 import { empty, subset, keys } from "./data";
 import { Sheet, Choice } from "./Controls";
@@ -74,11 +72,6 @@ function Finder({ rows, go, close, visited, recent, apply }) {
   const [q, set] = useState("");
   const text = q.trim().toLowerCase();
   const results = names.filter((n) => n.toLowerCase().includes(text)).map((n) => [n, () => go(n)]);
-  const [saved] = useSetting("views",[]);
-  for(const view of saved) {
-    const label=Object.values(view).filter(Boolean).join(" · ");
-    if(label.toLowerCase().includes(text)) results.push(["Apply · "+label,()=>apply(view)]);
-  }
   if (text) {
     results.push(["Search transactions for “" + q + "”", () => go("Transactions", { query: q, period: "" })]);
     for (const key of ["merchant", "category", "subType", "payment"]) {
@@ -131,19 +124,10 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
   const [f, set] = useState(comparing ? {...filters,month:""} : filters);
   const opts = spendingOptions(rows, f);
   const count = subset(rows, f).filter((r) => !f.month || monthOf(r) === f.month).length;
-  const [saved, save] = useSetting("views", []);
   return (
     <Sheet title="Explore your spending" close={close}>
       <div className="gc-form">
-        {comparing && <small>These filters apply to both periods. Saved months are ignored.</small>}
-        {saved.map((s, i) => (
-          <div className="gc-line" key={i}>
-            <button onClick={() => set(comparing ? {...s,month:""} : s)}>{Object.values(s).filter(Boolean).join(" · ")}</button>
-            <button aria-label="Remove saved view" onClick={() => save(saved.filter((v) => v !== s))}>
-              ×
-            </button>
-          </div>
-        ))}
+        {comparing && <small>These filters apply to both periods.</small>}
         {Object.entries(comparing ? dimensions : fields).map(([k, label]) => (
           <Choice
             key={k}
@@ -155,14 +139,6 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
         ))}
         <div className="gc-line">
           <button onClick={() => set(empty)}>Clear all</button>
-          <button
-            disabled={
-              !Object.values(f).some(Boolean) || saved.some((v) => JSON.stringify(v) === JSON.stringify(f))
-            }
-            onClick={() => save([...saved, f])}
-          >
-            Save view
-          </button>
         </div>
         <button
           className="gc-primary"
@@ -281,7 +257,6 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   const scroll = useRef({}),
     pull = useRef(null),
     pending = useRef(false);
-  const reminders = useReminders(rows, settings.hidden, settings.autoHide);
   const months = [...new Set(rows.map(monthOf))];
   const defaultMonth = latestMonth ? months[0] || "" : "";
   const filters = overrides || { ...empty, month: defaultMonth };
@@ -384,7 +359,6 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
     onRefresh,
     savedAt,
     loading,
-    reminders,
     latestMonth,
     failed: settings.failed || failed,
     changeLatestMonth: (v) => {
@@ -563,14 +537,6 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                 <button onClick={onRefresh}>Retry</button>
               </p>
             )}
-            {!!reminders.alerts.length && (
-              <div className="gc-box">
-                {reminders.alerts.map((r) => (
-                  <p key={r.id}>{digest(rows, r, new Date(), settings.hidden)}</p>
-                ))}
-                <button onClick={reminders.dismiss}>Dismiss</button>
-              </div>
-            )}
             <Suspense
               fallback={
                 <div className="gc-loading" role="status">
@@ -631,7 +597,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   ) : (
                     <p>No expenses yet.</p>
                   ))}
-                {view === "Insights" && <Insights key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
+                {view === "Insights" && <Insights priorityMonth={drill.params?.priority ? drill.params.period : ""} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
                 {view === "Recurring" &&
                   (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}
                 {view === "Year recap" &&

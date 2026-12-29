@@ -23,7 +23,7 @@ export default function DataChecks({ rows, latestMonth }) {
   });
   return <section className="pref-group data-checks">
     <h3>Expense validation</h3>
-    {months.length > 0 && <div className="reminder-form check-period">
+    {months.length > 0 && <div className="check-form check-period">
       <label>Month<SelectField aria-label="Month" value={month} onChange={e => setSelected(e.target.value)}>
         <option value="">All months · {all.fixes} to fix</option>
         {months.map(key => <option key={key} value={key}>{monthLabel(key)} · {periods.get(key).fixes} to fix</option>)}
@@ -36,7 +36,7 @@ export default function DataChecks({ rows, latestMonth }) {
       <button aria-pressed={filter === "review"} onClick={() => setFilter(filter === "review" ? "" : "review")}>Review only<strong>{entries.length - fixes}</strong></button>
     </div>
     {entries.length || filter || query ? <>
-      <div className="reminder-form check-filters">
+      <div className="check-form check-filters">
         <label>Check<SelectField aria-label="Check" value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="">All flagged transactions</option>
           <option value="fix">Needs fixes</option><option value="review">Review only</option>

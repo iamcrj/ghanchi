@@ -2,10 +2,9 @@ import { cardDirectory, cycleDates } from "./cardDetails.js";
 import { CardViews, Statements, PaymentTypes } from "./modern/CardReports";
 import {SelectField} from "./modern/Controls"
 import {Wallet} from "./modern/Extras"
-import {useSetting} from "./preferences"
 import { useState } from "react";
 import { breakdown, monthly, monthOf, summarize, transaction } from "./analytics.js";
-import { cardSuggestions, categoryRates, rankSources, rateOf } from "./cardStats.js";
+import { cardSuggestions, categoryRates, rankSources, rateOf, mostUsedCard } from "./cardStats.js";
 import { monthLabel } from "./reports.js";
 import { useMoney } from "./preferences.js";
 import TransactionIcon from "./TransactionIcon.jsx";
@@ -218,8 +217,7 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Kolkata"});
   const { format, percent } = useMoney();
   const [period, setPeriod] = useState(null);
-  const [favorite,pin]=useSetting("walletFavorite","");
-  const [selected, selectSource] = useState(initialSource || (go?favorite:""));
+  const [selected, selectSource] = useState(initialSource || "");
   function setSelected(source) {selectSource(source);rememberSource?.(source)}
   const [order, setOrder] = useState("spend");
   const month = period === "" || months.includes(period) ? period : defaultMonth;
@@ -236,7 +234,7 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   </div>;
   const sources = rankSources(entries);
   const wallet = month ? rankSources(rows) : sources;
-  const choice = wallet.find(g => g.name === selected) || wallet.find(g => g.name !== "—") || wallet[0];
+  const choice = wallet.find(g => g.name === selected) || mostUsedCard(sources, cards) || wallet[0];
   if (!choice) return <p>No payment activity yet.</p>;
   const active = entries.filter(r => (r.payment || "—") === choice.name);
   const current = { name: choice.name, ...summarize(active) };
@@ -254,7 +252,7 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
     </div>
     <div className="cc-grid">
       <div className="cc-stack">
-        {go?<Wallet {...{entries,rows,wallet,current,setSelected,favorite,pin,go,month}}><CardFace card={current} detail={cards.get(current.name.trim().toLowerCase())} today={today}/></Wallet>:<CardFace card={current} />}
+        {go?<Wallet {...{entries,rows,wallet,current,setSelected,go,month}}><CardFace card={current} detail={cards.get(current.name.trim().toLowerCase())} today={today}/></Wallet>:<CardFace card={current} />}
         <Panel icon="chart" title="Highlights across all sources">
           {[
             ["Most used",frequent,<Count value={frequent?.count} />],

@@ -7,8 +7,8 @@ import {Feed} from "./modern/Extras"
 import { useContext, useRef, useState } from "react";
 import { breakdown, monthOf, summarize, transaction } from "./analytics.js";
 import { monthLabel } from "./reports.js";
-import { useMoney, useSetting } from "./preferences.js";
-import { classKey, classification, comparison, habits, merchantProfile, monthDays, split, tripKey } from "./spendingInsights.js";
+import { useMoney } from "./preferences.js";
+import { classification, comparison, habits, merchantProfile, monthDays, split } from "./spendingInsights.js";
 import PreviewList from "./PreviewList.jsx";
 import "./SpendingInsights.css";
 
@@ -17,7 +17,6 @@ const icons = {
   Merchants:"M4 11v10h16V11M2 9l3-6h14l3 6q-2 5-7 1-3 4-6 0-5 4-7-1ZM10 21v-6h4v6",
   Habits:"M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15l3 3 5-5",
   Priorities:"M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z",
-  Trips:"M3 7h18v13H3zM9 7V3h6v4M7 7v13m10-13v13",
 };
 const controls = {
   arrow:"m6 9 6 6 6-6",
@@ -112,13 +111,17 @@ function Ring({part,total,caption}) {
 function Bars({items,signed=false,choose}) {
   const {format,hidden} = useMoney();
   const max = Math.max(1,...items.map(([,value]) => Math.abs(value)));
+  const Row = choose ? "button" : "div";
   return <PreviewList items={items}>{([name,value,note],i) =>
-    <div className="si-bar" key={i} data-direction={!hidden && signed && value ? value<0?"down":"up":undefined}>
-      <div>{choose ? <button onClick={() => choose(name)}>{name}<Icon name="next"/></button> : <span>{name}</span>}
-        <b>{!hidden && signed && value>0 ? "+" : ""}{format(value)}</b></div>
-      {!hidden && <div className="si-track"><i className={value<0 ? "si-negative" : ""} style={{width:Math.abs(value)/max*100+"%"}}/></div>}
+    <Row className="si-bar" key={i} onClick={choose ? ()=>choose(name) : undefined}
+      data-direction={!hidden && signed && value ? value<0?"down":"up":undefined}>
+      <span className="si-bar-head">
+        <span>{name}{choose && <Icon name="next"/>}</span>
+        <b>{!hidden && signed && value>0 ? "+" : ""}{format(value)}</b>
+      </span>
+      {!hidden && <span className="si-track"><i className={value<0 ? "si-negative" : ""} style={{width:Math.abs(value)/max*100+"%"}}/></span>}
       {note && <small>{note}</small>}
-    </div>
+    </Row>
   }</PreviewList>;
 }
 const unique = list => [...new Set(list)].sort();
@@ -236,18 +239,16 @@ function Habits({rows,month,latest}) {
   </>;
 }
 
-function Priorities({rows,month,months}) {
+function Priorities({rows,month,months,openTransactions}) {
   const {format,percent,hidden} = useMoney();
-  const [choices,save,failed] = useSetting("insights:classes",{});
   const [cut,setCut] = useState(10);
   const current = rows.filter(r => monthOf(r)===month);
   const total = summarize(current).spend;
-  const groups = split(current,choices);
-  const discretionary = current.filter(r=>classification(r,choices)==="Discretionary");
+  const groups = split(current);
+  const discretionary = current.filter(r=>classification(r)==="Discretionary");
   const flexible = summarize(discretionary).spend;
-  const labels = [...new Map(rows.map(r=>[classKey(r),r])).values()].sort((a,b)=>classKey(a).localeCompare(classKey(b)));
   const trend = months.filter(m=>m<=month).slice(0,6).map(m=>{
-    const parts = split(rows.filter(r=>monthOf(r)===m),choices);
+    const parts = split(rows.filter(r=>monthOf(r)===m));
     return [monthLabel(m),parts.find(g=>g.name==="Discretionary")?.spend || 0,
       "Essential "+format(parts.find(g=>g.name==="Essential")?.spend || 0)];
   });
@@ -257,14 +258,11 @@ function Priorities({rows,month,months}) {
     </Hero>
     <div className="si-grid">
       <Panel title="Spending split" icon="Priorities">
-        <Bars items={groups.map(g=>[g.name,g.spend,percent(g.spend,total)])}/>
-        <details>
-          <summary>Edit classifications<Icon name="arrow"/></summary>
-          <p>Applies to all months in Insights on this browser. Unassigned purchases stay separate.</p>
-          {failed && <p role="alert">Couldn’t save changes on this device.</p>}
-          {labels.map(r=><Pick key={classKey(r)} label={r.category+" / "+(r.subType || "Unspecified")}
-            value={classification(r,choices)} change={v=>save({...choices,[classKey(r)]:v})} options={["Essential","Discretionary","Unassigned"]}/>)}
-        </details>
+        <div className="si-priority-links">
+          <Bars items={groups.map(g=>[g.name,g.spend,count(g.count)+" · "+percent(g.spend,total)])}
+            choose={priority=>openTransactions({period:month,priority})}/>
+        </div>
+        <p>Categories are classified automatically by subcategory. Unrecognised subcategories remain unassigned.</p>
       </Panel>
       <Panel title="Potential savings" icon="Changes">
         <label className="si-field">Reduce discretionary spending by {cut}%
@@ -272,7 +270,10 @@ function Priorities({rows,month,months}) {
         </label>
         <Stats items={[["Potential savings",format(Math.round(flexible*cut/100))],["Adjusted gross spend",format(total-Math.round(flexible*cut/100))]]}/>
         <h4>Discretionary categories</h4>
-        {discretionary.length ? <Bars items={breakdown(discretionary,"category").map(g=>[g.name,g.spend])}/> : <p>No discretionary purchases this month.</p>}
+        {discretionary.length ? <div className="si-priority-links">
+          <Bars items={breakdown(discretionary,"category").map(g=>[g.name,g.spend])}
+            choose={name=>openTransactions({period:month,priority:"Discretionary",category:[name]})}/>
+        </div> : <p>No discretionary purchases this month.</p>}
       </Panel>
       <Panel title="Discretionary trend" icon="Habits">
         <Bars items={trend}/>
@@ -282,106 +283,12 @@ function Priorities({rows,month,months}) {
   </>;
 }
 
-function TripForm({rows,initial,save,cancel}) {
-  const {format} = useMoney();
-  const [name,setName] = useState(initial?.name || "");
-  const [start,setStart] = useState(initial?.start || monthOf(rows[0])+"-01");
-  const [end,setEnd] = useState(initial?.end || rows[0].date);
-  const [selected,setSelected] = useState(new Set(initial?.keys));
-  const [query,setQuery] = useState("");
-  const range = rows.filter(r=>r.date>=start && r.date<=end);
-  const visible = range.filter(r=>[r.description,r.category,r.payment,r.merchant,r.subType].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  const included = range.filter(r=>selected.has(tripKey(r)));
-  const toggle = (items,on) => {
-    const next = new Set(selected);
-    for (const item of items) {
-      if (on) next.add(tripKey(item));
-      else next.delete(tripKey(item));
-    }
-    setSelected(next);
-  };
-  function submit(e) {
-    e.preventDefault();
-    if (!included.length || !name.trim()) return;
-    save({id:initial.id || initial.newId,name:name.trim(),start,end,keys:included.map(tripKey)});
-  }
-  return <form onSubmit={submit}>
-    <label className="si-field">Trip or occasion<input required maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Goa weekend"/></label>
-    <div className="si-dates">
-      <label className="si-field">From<input required type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
-      <label className="si-field">Through<input required type="date" min={start} value={end} onChange={e=>setEnd(e.target.value)}/></label>
-    </div>
-    <label className="si-field">Find purchases<input type="search" placeholder="Merchant, notes or category" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    <div className="si-actions">
-      <button type="button" onClick={()=>toggle(visible,true)}>Select matches ({visible.length})</button>
-      <button type="button" onClick={()=>toggle(visible,false)}>Deselect matches</button>
-    </div>
-    {!visible.length && <p>No matching transactions in this date range.</p>}
-    <PreviewList key={JSON.stringify([start,end,query])} items={visible} size={8}>{(r,i)=>
-      <label className="si-purchase" key={i}>
-        <input type="checkbox" checked={selected.has(tripKey(r))} onChange={e=>toggle([r],e.target.checked)}/>
-        <span>{r.merchant || r.description}<small>{r.date} · {r.payment} · {r.merchant && r.notes ? r.notes : r.subType || r.category}</small></span>
-        <b>{format(transaction(r).spend)}</b>
-      </label>
-    }</PreviewList>
-    <p>{included.length} selected in this date range · {format(summarize(included).spend)}</p>
-    <div className="si-actions">
-      <button className="si-primary" disabled={!included.length || !name.trim()}>Save occasion</button>
-      <button type="button" onClick={cancel}>Cancel</button>
-    </div>
-  </form>;
-}
-
-function Trips({rows,trips,save}) {
-  const {format} = useMoney();
-  const [editing,edit] = useState(null);
-  const [remove,setRemove] = useState(null);
-  return <>
-    {editing ? <Panel icon="Trips" title={editing.id?"Edit occasion":"New occasion"}>
-      <TripForm rows={rows} initial={editing} cancel={()=>edit(null)} save={trip=>{
-        save([trip,...trips.filter(t=>t.id!==trip.id)]);
-        edit(null);
-      }}/>
-    </Panel> : <>
-      <div className="si-trip-intro">
-        <Icon name="Trips"/>
-        <div><h3>Trips &amp; occasions</h3><p>Group purchases without changing their categories. Saved in this browser.</p></div>
-        <button className="si-primary" onClick={()=>edit({newId:String(Date.now())})}>+ Add trip or occasion</button>
-      </div>
-      <div className="si-grid">{trips.map(t=>{
-        const keys = new Set(t.keys);
-        const entries = rows.filter(r=>keys.has(tripKey(r)));
-        const totals = summarize(entries);
-        return <Panel key={t.id} title={t.name} icon="Trips">
-          <p>{t.start} – {t.end} · {count(entries.length)}</p>
-          {entries.length!==t.keys.length && <p role="alert">Some saved purchases have changed or are unavailable. Review the selection.</p>}
-          <Stats items={[["Gross spend",format(totals.spend)],["Net spend",format(totals.cashNet)]]}/>
-          <Bars items={breakdown(entries,"category").map(g=>[g.name,g.spend])}/>
-          <div className="si-actions">
-            {remove===t.id ? <>
-              <button onClick={()=>{save(trips.filter(item=>item.id!==t.id));setRemove(null);}}>Confirm removal</button>
-              <button onClick={()=>setRemove(null)}>Cancel</button>
-            </> : <>
-              <button onClick={()=>edit(t)}>Edit</button>
-              <button onClick={()=>setRemove(t.id)}>Remove</button>
-            </>}
-          </div>
-        </Panel>;
-      })}</div>
-    </>}
-  </>;
-}
-
-export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant}) {
-  const [tab,setTab] = useState(initialMerchant?"Merchants":"Changes");
-  const [period,setPeriod] = useState("");
+export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant,priorityMonth,openTransactions = filters=>go("Transactions",filters)}) {
+  const [tab,setTab] = useState(initialMerchant?"Merchants":priorityMonth?"Priorities":"Changes");
+  const [period,setPeriod] = useState(priorityMonth || "");
   const [merchant,setMerchant] = useState(initialMerchant||"");
-  const [trips,save,failed] = useSetting("insights:trips",[]);
-  const [exclude,setExclude] = useState(false);
   if (!rows.length) return <p>No expenses to analyse yet.</p>;
   const month = months.includes(period) ? period : months[0];
-  const excluded = new Set(trips.flatMap(t=>t.keys));
-  const compared = exclude ? rows.filter(r=>!excluded.has(tripKey(r))) : rows;
   function openMerchant(name) {
     setMerchant(name);
     rememberMerchant?.(name);
@@ -392,17 +299,14 @@ export default function SpendingInsights({rows,months,go,initialMerchant,remembe
     <div className="si-tabs" role="group" aria-label="Spending insights">
       {Object.keys(icons).map(name=><button key={name} aria-pressed={name===tab} onClick={()=>setTab(name)}><Icon name={name}/>{name}</button>)}
     </div>
-    {failed && <p role="alert">Occasions could only be saved for this session.</p>}
-    {tab!=="Trips" && tab!=="Merchants" && <div className="si-filters">
+    {tab!=="Merchants" && <div className="si-filters">
       <Pick label="Month" value={month} change={setPeriod} options={months.map(m=>[m,monthLabel(m)])}/>
-      {tab==="Changes" && !!trips.length && <label className="si-toggle"><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>Exclude trips and occasions</label>}
     </div>}
-    {go&&tab==="Changes"&&<Pulse rows={compared} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
-    {go&&tab==="Changes"&&<Feed rows={compared} month={month} latest={rows[0].date} go={go}/>}
-    {tab==="Changes" && <Changes rows={compared} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
+    {go&&tab==="Changes"&&<Pulse rows={rows} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
+    {go&&tab==="Changes"&&<Feed rows={rows} month={month} latest={rows[0].date} go={go}/>}
+    {tab==="Changes" && <Changes rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
     {tab==="Merchants" && <Merchants go={go} rows={rows} selected={merchant} choose={openMerchant}/>}
     {tab==="Habits" && <Habits rows={rows} latest={rows[0]} month={month}/>}
-    {tab==="Priorities" && <Priorities rows={rows} months={months} month={month}/>}
-    {tab==="Trips" && <Trips rows={rows} trips={trips} save={save}/>}
+    {tab==="Priorities" && <Priorities openTransactions={openTransactions} rows={rows} months={months} month={month}/>}
   </div>;
 }

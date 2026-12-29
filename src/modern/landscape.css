@@ -1046,10 +1046,7 @@
 .gc .tx .tx-chips:empty {
   display: none;
 }
-.gc .tx .tx-presets:empty {
-  display: none;
-}
-.gc .tx-panel:first-child:not(:has(.tx-presets, .tx-chips button)) {
+.gc .tx-panel:first-child:not(:has(.tx-controls, .tx-chips button)) {
   background: transparent;
   padding: 0;
   border: 0;

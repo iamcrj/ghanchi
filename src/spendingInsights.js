@@ -94,17 +94,9 @@ export function merchantProfile(rows, merchant) {
 
 const essentials = new Set(["Rent","Electricity","Gas","Maintenance","Petrol","Vehicle Service","Hospital","Medicines","Medical Tests","Online Groceries","Offline Groceries","Metro","Trains","Recharges"]);
 const discretionary = new Set(["Food Delivery","Dining Out","Movies","Shows","OTT","Online Shopping","Offline Shopping"]);
-export const classKey = row => JSON.stringify([row.category, row.subType]);
-export function classification(row, choices) {
-  return choices[classKey(row)] ?? (essentials.has(row.subType) ? "Essential" : discretionary.has(row.subType) ? "Discretionary" : "Unassigned");
+export function classification(row) {
+  return essentials.has(row.subType) ? "Essential" : discretionary.has(row.subType) ? "Discretionary" : "Unassigned";
 }
-export function split(rows, choices) {
-  return breakdown(rows.map(r => ({...r,group:classification(r,choices)})), "group");
-}
-
-// Older responses use positional IDs which may change when new rows arrive.
-export function tripKey(row) {
-  return /^legacy-\d+$/.test(row.txnId)
-    ? JSON.stringify([row.date,row.description,row.amount,row.payment,row.merchant,row.category,row.subType])
-    : row.txnId;
+export function split(rows) {
+  return breakdown(rows.map(r => ({...r,group:classification(r)})), "group");
 }

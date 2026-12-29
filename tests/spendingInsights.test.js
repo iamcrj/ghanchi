@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparison, habits, merchantProfile, split, classKey, tripKey } from "../src/spendingInsights.js";
+import { comparison, habits, merchantProfile, split } from "../src/spendingInsights.js";
 
 const item = (date,amount,extra={}) => ({date,amount,category:"Food",subType:"Food Delivery",payment:"Card",description:"Dinner",merchant:"Cafe",...extra});
 
@@ -47,10 +47,7 @@ test("merchant profile includes skipped months and excludes refunds from rate ra
   assert.equal(profile.monthly[0].name,"2026-02");
 });
 
-test("classification changes and trip tags leave source records intact",()=>{
-  const row = Object.freeze(item("2026-01-04",100,{txnId:"abc"}));
-  assert.equal(split([row],{})[0].name,"Discretionary");
-  assert.equal(split([row],{[classKey(row)]:"Essential"})[0].name,"Essential");
-  assert.equal(tripKey(row),"abc");
-  assert.equal(tripKey({...row,txnId:"legacy-1"}),tripKey({...row,txnId:"legacy-23"}));
+test("automatic classifications use the subcategory without modifying expenses",()=>{
+  const rows = ["Food Delivery","Rent","Others"].map(subType=>Object.freeze(item("2026-01-04",100,{subType})));
+  assert.deepEqual(split(rows).map(group=>group.name).sort(), ["Discretionary","Essential","Unassigned"]);
 });

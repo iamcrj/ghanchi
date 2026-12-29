@@ -30,3 +30,16 @@ test("alerts, lifestyle and timeline handle low volume and missing months",()=>{
   assert.equal(lifestyle(high),"Discretionary");
   assert.equal(lifestyle({...high,subType:"Offline Groceries"}),"Essentials");
 });
+
+test("priority drill-down matches the selected month and keeps categories scoped",()=>{
+  const food = row("2026-11-01",100);
+  const rent = row("2026-11-03",500,{category:"Home",subType:"Rent"});
+  const misc = row("2026-11-04",40,{subType:""});
+  const shopping = row("2026-11-02",70,{category:"Shopping",subType:"Online Shopping"});
+  const entries = [row("2026-12-01",50),food,rent,misc,shopping];
+  const select = (priority,category=[])=>matchingTransactions(entries,{priority,period:"2026-11",category},"2026-12");
+  assert.deepEqual(select("Essential"),[rent]);
+  assert.deepEqual(select("Discretionary"),[shopping,food]);
+  assert.deepEqual(select("Unassigned"),[misc]);
+  assert.deepEqual(select("Discretionary",["Food"]),[food]);
+});

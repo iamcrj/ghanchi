@@ -38,20 +38,11 @@
 .pref-shield h3 svg { color:var(--pref-green); background:#12b8831c }
 .pref-storage h3 svg { color:#438deb; background:#438deb1c }
 .pref-phone h3 svg { color:#e28a28; background:#e28a281c }
-.pref-bell { grid-column:1/-1; min-width:0; overflow-wrap:anywhere }
-.reminder-options { margin:16px 0; padding:16px 0; border-block:1px solid var(--r-rule) }
-.reminder-item,.reminder-preview { padding:14px; border-radius:14px; margin-top:12px; background:var(--r-bg) }
-.reminder-item .pref-actions,.reminder-form .pref-actions { margin:0 }
-.reminder-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-top:16px }
-.reminder-form label { display:grid; gap:6px; font-weight:600; font-size:13px; min-width:0 }
-.prefs .reminder-form :is(select,input) { appearance:none; field-sizing:fixed; width:100%; max-width:100%; min-width:0; height:46px; font-size:16px; font-weight:400; color:var(--r-ink); background:var(--r-bg); border:1px solid var(--r-rule); border-radius:11px; padding:0 10px }
-.prefs .reminder-form select { padding-right:30px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 5 5-5' fill='none' stroke='%238287a1' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-size:18px; background-position:right 9px center }
-.prefs .reminder-form select:focus-visible { outline:2px solid var(--r-purple) }
-.reminder-form .pref-actions,.reminder-preview { grid-column:1/-1 }
-.reminder-preview { margin:0 }
-.reminder-preview p,.reminder-banner p { white-space:pre-line; line-height:1.65; overflow-wrap:anywhere }
-.prefs .pref-bell button,.reminder-banner button { min-height:44px }
-.reminder-banner button { color:var(--r-purple); background:var(--r-soft); border:0 }
+.check-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; margin-top:16px }
+.check-form label { display:grid; gap:6px; font-weight:600; font-size:13px; min-width:0 }
+.prefs .check-form :is(select,input) { appearance:none; field-sizing:fixed; width:100%; max-width:100%; min-width:0; height:46px; font-size:16px; font-weight:400; color:var(--r-ink); background:var(--r-bg); border:1px solid var(--r-rule); border-radius:11px; padding:0 10px }
+.prefs .check-form select { padding-right:30px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 5 5-5' fill='none' stroke='%238287a1' stroke-width='2'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-size:18px; background-position:right 9px center }
+.prefs .check-form select:focus-visible { outline:2px solid var(--r-purple) }
 .prefs button { border:1px solid var(--r-rule); color:var(--r-ink); background:var(--r-surface); justify-content:center; font-weight:600; height:auto; min-height:42px; padding:10px 14px }
 .prefs button:hover { border-color:var(--r-purple) }
 .prefs :is(input,button,summary):focus-visible { outline:3px solid var(--r-purple); outline-offset:3px }

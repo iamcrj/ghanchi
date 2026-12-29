@@ -1076,15 +1076,6 @@ body:has(.gc-sheet[open]) {
 .gc aside .gc-chip {
   padding-inline: 10px;
 }
-.gc .gc-wallet .gc-chip {
-  background: var(--r-surface);
-  border: 1px solid var(--r-rule);
-  padding: 7px 10px;
-}
-.gc .gc-wallet .gc-chip[aria-pressed="true"] {
-  background: var(--r-soft);
-  color: var(--r-purple);
-}
 .gc .gc-wallet summary {
   display: list-item;
 }

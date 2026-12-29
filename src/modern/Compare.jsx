@@ -71,7 +71,7 @@ export default function Compare({rows,filters,latest,first,go,edit,months:availa
     <section className="gc-box">
       <div className="cmp-line">
         <h2><CalendarRange/>Periods</h2>
-        <button className="gc-chip" onClick={edit}><SlidersHorizontal/>Filters & saved views</button>
+        <button className="gc-chip" onClick={edit}><SlidersHorizontal/>Filters</button>
       </div>
       {keys.some(k=>filters[k]) && <p>{keys.map(k=>filters[k]).filter(Boolean).join(" · ")}</p>}
       <Choice label="Compare by" value={mode} options={Object.entries(modes)} change={m=>{

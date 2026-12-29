@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { BadgePercent, ChevronDown, ChevronLeft, ChevronRight, Info, Star } from "lucide-react";
+import { BadgePercent, ChevronDown, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { monthOf, summarize, breakdown } from "../analytics";
 import { comparison, daysIn, monthLabel, shiftMonth } from "../reports";
 import { opportunities } from "../explorer";
-import { useMoney, useSetting } from "../preferences";
+import { useMoney } from "../preferences";
 import TransactionIcon from "../TransactionIcon";
 import { Choice, Swipe } from "./Controls";
 import { monthsBack } from "./data";
@@ -59,7 +59,7 @@ function CashbackGap({ estimates, openTransactions }) {
   );
 }
 
-export function Wallet({ entries, rows, wallet, current, setSelected, favorite, pin, go, month, children }) {
+export function Wallet({ entries, rows, wallet, current, setSelected, go, month, children }) {
   const [compare, set] = useState("");
   const { format, percent, hidden } = useMoney();
   const index = wallet.findIndex((c) => c.name === current.name);
@@ -71,7 +71,6 @@ export function Wallet({ entries, rows, wallet, current, setSelected, favorite, 
     rows,
   );
   const next = (delta) => setSelected(wallet[(index + delta + wallet.length) % wallet.length].name);
-  const starred = favorite === current.name;
   const theme = [...current.name].reduce((v, c) => v + c.charCodeAt(0), 0) % 4;
   return (
     <div className="gc-wallet">
@@ -81,10 +80,6 @@ export function Wallet({ entries, rows, wallet, current, setSelected, favorite, 
       <div className="gc-line">
         <button className="gc-icon" aria-label="Previous card" onClick={() => next(-1)}>
           <ChevronLeft />
-        </button>
-        <button className="gc-chip" aria-pressed={starred} onClick={() => pin(starred ? "" : current.name)}>
-          <Star size={16} fill={starred ? "currentColor" : "none"} />{" "}
-          {starred ? "Favourite" : "Set favourite"}
         </button>
         <small>
           {index + 1} / {wallet.length}
@@ -196,7 +191,6 @@ export function Feed({ rows, month, latest, go }) {
 export function Schedule({ active, asOf }) {
   const [month, set] = useState(asOf.slice(0, 7)),
     [day, pick] = useState("");
-  const [confirmed, save] = useSetting("confirmedPayments", []);
   const { format } = useMoney();
   const list = active
     .flatMap((b) => [
@@ -250,7 +244,6 @@ export function Schedule({ active, asOf }) {
         .filter((r) => !day || r.date === day)
         .map((r, i) => {
           const days = (Date.parse(r.date) - Date.parse(asOf)) / 86400000;
-          const yes = confirmed.includes(r.name);
           return (
             <div className="gc-line gc-event" key={i}>
               <div>
@@ -262,14 +255,8 @@ export function Schedule({ active, asOf }) {
                       ? "Check payment"
                       : days === 0
                         ? "Expected today"
-                        : "Expected in " + days + " days"}{" "}
-                  · {yes ? "Confirmed recurring" : "Detected pattern"}
+                        : "Expected in " + days + " days"}
                 </small>
-                <button
-                  onClick={() => save(yes ? confirmed.filter((n) => n !== r.name) : [...confirmed, r.name])}
-                >
-                  {yes ? "Undo confirmation" : "Confirm recurring"}
-                </button>
               </div>
               <b>{format(r.amount)}</b>
             </div>

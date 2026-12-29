@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { budgetStats, calendar, compareRange, comparison, recurring, paymentPatterns } from "../src/reports.js";
+import { budgetStats, calendar, compareRange, comparison, recurring, paymentPatterns, subscriptionStatus } from "../src/reports.js";
 
 const row = (date,amount = 100) => ({ date, amount, description: "Service", category: "Bills", payment: "Card" });
 
@@ -56,4 +56,22 @@ test("custom range compares the previous equal number of calendar days", () => {
   const result = compareRange([row("2026-01-02"),row("2025-12-30",120)],["2026-01-01","2026-01-02"]);
   assert.deepEqual(result.previous,["2025-12-30","2025-12-31"]);
   assert.equal(result.prior.spend,12000);
+});
+
+test("subscription activity changes only after expected payment dates pass",()=>{
+  const history = ["2026-10-31","2026-11-30","2026-12-31"].map(d=>row(d));
+  assert.equal(subscriptionStatus(history,"2027-01-31").status,"Active");
+  assert.equal(subscriptionStatus(history,"2027-02-28").status,"Possible gap");
+  const stopped=subscriptionStatus(history,"2027-03-01");
+  assert.equal(stopped.status,"Not active");
+  assert.deepEqual(stopped.missingMonths,["2027-01","2027-02"]);
+});
+
+test("subscription estimates handle sparse, irregular and resumed histories",()=>{
+  const charges=["2026-01-04","2026-02-04","2026-03-04"].map(d=>row(d));
+  assert.equal(subscriptionStatus([charges[0],row("2026-02-04",0)],"2026-12-01").status,"Limited history");
+  assert.equal(subscriptionStatus([charges[0],charges[2],row("2026-05-04")],"2026-06-01").status,"Irregular");
+  const resumed=subscriptionStatus([...charges,row("2026-05-04")],"2026-05-20");
+  assert.equal(resumed.status,"Active");
+  assert.deepEqual(resumed.missingMonths,["2026-04"]);
 });

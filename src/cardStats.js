@@ -2,6 +2,15 @@ import { breakdown } from "./analytics.js";
 
 export const rateOf = group => group.spend ? group.cashback / group.spend : -1;
 
+export function mostUsedCard(sources, cards) {
+  const ranked = sources.filter(g => g.name !== "—" && g.spend > 0)
+    .sort((a,b) => b.count - a.count || b.spend - a.spend || a.name.localeCompare(b.name));
+  return ranked.find(g => {
+    const type = cards.get(g.name.trim().toLowerCase())?.type;
+    return type === "Credit card" || type === "Debit card";
+  }) ?? ranked[0];
+}
+
 export function cardSuggestions(rows, minimum = 3) {
   const purchases = rows.filter(row => row.amount > 0 && row.subType &&
     !/^others?$/i.test(row.subType) && row.payment !== "Pay Balance");

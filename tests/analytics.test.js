@@ -50,3 +50,15 @@ test("expense details show cashback rate and net spend in paise", () => {
   assert.equal(credit.net, -1000);
   assert.equal(percent(credit.cashback, credit.spend), "—");
 });
+
+test("transaction money back includes refunds without changing the cashback rate", () => {
+  const item = transaction({amount:154, cashback:15.40, refunds:18});
+  assert.equal(item.back,3340);
+  assert.equal(percent(item.back,item.spend),"21.7%");
+  assert.equal(item.cashNet,12060);
+  assert.equal(item.rate,0.1);
+  assert.equal(transaction({amount:20, refunds:20}).back,2000);
+  assert.equal(transaction({amount:20, cashback:1.1}).back,110);
+  assert.equal(transaction({amount:20}).back,0);
+  assert.equal(transaction({amount:0, refunds:1.23}).back,123);
+});

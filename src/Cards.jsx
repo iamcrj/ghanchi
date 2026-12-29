@@ -1,9 +1,10 @@
-import { cardDirectory, cycleDates } from "./cardDetails.js";
-import { CardViews, Statements, PaymentTypes } from "./modern/CardReports";
+import { ComparisonRow, Performance, RewardLink } from "./RewardViews";
+import { cardDirectory, cycleDates, statements } from "./cardDetails.js";
+import { CardRewards, CardViews, Statements, PaymentTypes } from "./modern/CardReports";
 import {SelectField} from "./modern/Controls"
 import {Wallet} from "./modern/Extras"
-import { useState } from "react";
-import { breakdown, monthly, monthOf, summarize, transaction } from "./analytics.js";
+import { Activity, useState } from "react";
+import { monthOf, summarize } from "./analytics.js";
 import { cardSuggestions, categoryRates, rankSources, rateOf, mostUsedCard } from "./cardStats.js";
 import { monthLabel } from "./reports.js";
 import { useMoney } from "./preferences.js";
@@ -28,7 +29,7 @@ const sourceName = name => name === "—" ? "Unspecified" : name;
 function Count({ value }) {
   return <span className="cc-count">{value} {value === 1 ? "transaction" : "transactions"}</span>;
 }
-const fields = { category: "Category", subType: "Subcategory" };
+
 
 function Picker({ label, value, options, change }) {
   return <label className="cc-picker">{label}
@@ -62,7 +63,7 @@ function MoreRows({ items, render, size = 5 }) {
   </>;
 }
 
-function CardFace({ card, detail, today }) {
+function CardFace({ card, detail, today, rows }) {
   const { format, percent } = useMoney();
   return <div className="cc-face">
     <div className="cc-line"><strong>{sourceName(card.name)}</strong><Glyph name="tap" /></div>
@@ -73,59 +74,10 @@ function CardFace({ card, detail, today }) {
     <span>Gross spend · <Count value={card.count} /></span>
     <b>{format(card.spend)}</b>
     <div className="cc-line">
-      <div>Cashback<strong>{format(card.cashback)}</strong></div>
-      <div>Rate<strong>{percent(card.cashback, card.spend)}</strong></div>
+      <div>Cashback<RewardLink title="Total cashback" rows={rows} initial="earned"><strong>{format(card.cashback)}</strong></RewardLink></div>
+      <div>Total rate<strong>{percent(card.cashback, card.spend)}</strong></div>
       <div>Net spend<strong>{format(card.cashNet)}</strong></div>
     </div>
-  </div>;
-}
-
-function Activity({ rows }) {
-  const { format, percent, hidden } = useMoney();
-  const [field, setField] = useState("category");
-  const [order, setOrder] = useState("count");
-  const groups = field === "month" ? monthly(rows).map(g => ({...g, name:g.month})) : breakdown(rows,field).sort((a,b) => b[order] - a[order]);
-  const maximum = Math.max(1, ...groups.map(g => g[order]));
-  return <Panel icon="layers" title="Card activity">
-    <div className="cc-activity-controls">
-      <Picker label="Group by" value={field} change={setField} options={{...fields, merchant:"Merchant", month:"Month"}} />
-      <Segments label="Measure" value={order} change={setOrder} options={{count:"Count", spend:"Spend", cashback:"Cashback"}} />
-    </div>
-    {!groups.length && <p>No transactions for this payment source in the selected period.</p>}
-    <MoreRows key={field + order} items={groups} render={g => {
-      const label = field === "month" ? monthLabel(g.name) : sourceName(g.name);
-      const matching = rows.filter(r => (field === "month" ? monthOf(r) : r[field] || "—") === g.name);
-      return <details key={g.name}>
-        <summary>
-          {field === "month" || field === "merchant" ?
-            <span className="txn-icon txn-violet"><Glyph name={field} /></span> :
-            <TransactionIcon row={field === "category" ? {category:g.name} : matching[0]} />}
-          <div className="cc-line"><strong>{label}</strong><b>{order === "count" ? <Count value={g.count} /> : format(g[order])}</b></div>
-          <div className="cc-track"><i style={{width:hidden ? 0 : g[order] / maximum * 100 + "%"}} /></div>
-          <div className="cc-meta cc-facts">
-            {order !== "count" && <Count value={g.count} />}
-            {order !== "spend" && <span>{format(g.spend)} spent</span>}
-            <span>{order !== "cashback" && format(g.cashback) + " back · "}{percent(g.cashback,g.spend)} rate</span>
-          </div>
-          <Glyph name="down" />
-        </summary>
-        <Entries rows={matching} />
-      </details>;
-    }} />
-  </Panel>;
-}
-
-function Entries({ rows }) {
-  const { format } = useMoney();
-  return <div className="cc-entries">
-    <MoreRows items={rows} render={row => {
-      const item = transaction(row);
-      return <div className="cc-entry" key={row.txnId}>
-        <TransactionIcon row={row} />
-        <div>{row.merchant || row.description}<div className="cc-meta">{row.date} · {row.subType || row.category}</div></div>
-        <div>{format(item.spend)}<div className="cc-meta">{format(item.cashback)} back · Net {format(item.cashNet)}</div></div>
-      </div>;
-    }} />
   </div>;
 }
 
@@ -135,7 +87,7 @@ function Suggestions({ rows }) {
   const suggestions = cardSuggestions(rows, Number(minimum));
   return <Panel icon="reward" title="Which card to use">
     <div className="cc-guide-header">
-      <p>Based on your highest recorded cashback rates for this period. Offers and limits may change.</p>
+      <p>Known merchant bonuses are excluded. Cards without a listed rate use total recorded cashback.</p>
       <div>
         <div className="cc-meta">Purchases per card</div>
         <Segments label="Purchases per card" options={{1:"Any",3:"3+",5:"5+",10:"10+"}} value={minimum} change={setMinimum} />
@@ -173,6 +125,7 @@ function BestRates({ rows }) {
   const [best] = sources;
   const leaders = sources.filter(g => rateOf(g) === rateOf(best));
   const label = detail?.name || selected?.name;
+  const purchases = source=>matches.filter(r=>r.payment===source.name && (!detail || r.subType===detail.name));
   return <Panel icon="reward" title="Cashback comparison">
     {!selected ? <p>No recorded card spend for this period.</p> : <>
       <div className="cc-controls">
@@ -193,22 +146,22 @@ function BestRates({ rows }) {
             <strong>{best.cashback || sources.length === 1 ? leaders.map(g => g.name).join(" / ") : "All qualifying cards"}</strong>
             <b>{percent(best.cashback,best.spend)}</b>
           </div>
-          {leaders.length === 1 && <div>{format(best.cashback)} earned on {format(best.spend)} spent · <Count value={best.count} /></div>}
+          {leaders.length === 1 && <RewardLink title={best.name+" · "+label} rows={purchases(best)}
+            metric={purchases(best)[0]?.reward?"issuer":"cashback"}>
+            <span>{format(best.cashback)} earned on {format(best.spend)} spent · <Count value={best.count}/></span>
+          </RewardLink>}
         </div>
-        <table className="cc-rates" aria-label={"Recorded cashback rates for " + label}>
-          <thead><tr><th>Source</th><th>Spend</th><th>Cashback</th><th>Rate</th></tr></thead>
-          <tbody>{sources.map(g => <tr key={g.name}>
-            <th scope="row">{g.name}<Count value={g.count} /></th>
-            <td>{format(g.spend)}</td><td>{format(g.cashback)}</td><td>{percent(g.cashback,g.spend)}</td>
-          </tr>)}</tbody>
-        </table>
-        <p>Rate = cashback ÷ total spend, including purchases that earned no cashback.</p>
+        <div className="rw" key={category+":"+subtype}>
+          {sources.map(g=><ComparisonRow key={g.name} source={g}
+            rows={purchases(g)}/>)}
+        </div>
+        <p>Rates exclude known merchant bonuses and include purchases earning no cashback.</p>
       </>}
     </>}
   </Panel>;
 }
 
-const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Cashback rate",cashNet:"Net spend"};
+const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Total cashback rate",cashNet:"Net spend"};
 
 export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initialSource, rememberSource }) {
   const [view, setView] = useState("Wallet");
@@ -226,18 +179,16 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   const enabled = go && cards.size > 0;
   const activeView = !enabled || (view === "Statements" && !hasCycles) ? "Wallet" : view;
   const views = enabled && <CardViews view={activeView} change={setView} hasCycles={hasCycles}/>;
-  if (activeView !== "Wallet") return <div className="cc">
-    {views}
-    {activeView === "Statements"
-      ? <Statements {...{rows,cards,go,today}}/>
-      : <PaymentTypes {...{entries,cards,month,periods,go}} change={setPeriod}/>}
-  </div>;
+  const [offset,setOffset] = useState("0");
   const sources = rankSources(entries);
   const wallet = month ? rankSources(rows) : sources;
   const choice = wallet.find(g => g.name === selected) || mostUsedCard(sources, cards) || wallet[0];
   if (!choice) return <p>No payment activity yet.</p>;
   const active = entries.filter(r => (r.payment || "—") === choice.name);
   const current = { name: choice.name, ...summarize(active) };
+  const detail = cards.get(current.name.trim().toLowerCase());
+  const cycle = detail?.terms?.limit != null ? statements(rows,cards,today).find(c=>c.name===detail.name) : null;
+  const rewards = <CardRewards item={current} card={detail} cycle={cycle} rows={active} history={rows} today={today}/>;
   const eligible = sources.filter(g => g.spend && g.name !== "—");
   const top = score => [...eligible].sort((a,b) => score(b) - score(a))[0];
   const frequent = top(g => g.count);
@@ -245,6 +196,9 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   const highest = top(rateOf);
   return <div className="cc">
     {views}
+    {activeView === "Statements" && <Statements {...{rows,cards,go,today,offset,setOffset}}/>}
+    {activeView === "By type" && <PaymentTypes {...{entries,cards,month,periods,go}} change={setPeriod}/>}
+    <Activity mode={activeView==="Wallet"?"visible":"hidden"}>
     {enabled && <button className="ds-action" onClick={()=>go("Card assistant")}>Which card should I use? <Glyph name="cards"/></button>}
     <div className="cc-controls">
       <Picker label="Payment source" value={current.name} change={setSelected} options={Object.fromEntries(wallet.map(g => [g.name,sourceName(g.name)]))} />
@@ -252,20 +206,22 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
     </div>
     <div className="cc-grid">
       <div className="cc-stack">
-        {go?<Wallet {...{entries,rows,wallet,current,setSelected,go,month}}><CardFace card={current} detail={cards.get(current.name.trim().toLowerCase())} today={today}/></Wallet>:<CardFace card={current} />}
+        {go?<Wallet {...{entries,rows,wallet,current,setSelected,go,month,rewards}}><CardFace rows={active} card={current} detail={detail} today={today}/></Wallet>:<CardFace rows={active} card={current} />}
+        {!go && rewards}
         <Panel icon="chart" title="Highlights across all sources">
           {[
             ["Most used",frequent,<Count value={frequent?.count} />],
             ["Most cashback",earned?.cashback ? earned : null,format(earned?.cashback || 0)],
-            ["Highest rate",highest?.cashback ? highest : null,percent(highest?.cashback,highest?.spend)]
+            ["Highest total rate",highest?.cashback ? highest : null,percent(highest?.cashback,highest?.spend)]
           ].map(([title,g,value],index) => <div className="cc-highlight" key={title}>
             <Glyph name={["cards","reward","chart"][index]} />
             <div className="cc-meta">{title}</div>
-            <div className="cc-line"><strong>{g?.name || "—"}</strong><b>{g ? value : "—"}</b></div>
+            <div className="cc-line"><strong>{g?.name || "—"}</strong>
+              {g?<RewardLink title={g.name+" · "+title} rows={entries.filter(r=>r.payment===g.name)}><b>{value}</b></RewardLink>:"—"}</div>
           </div>)}
         </Panel>
       </div>
-      <Activity key={JSON.stringify([month,current.name])} rows={active} />
+      <Performance rows={active} card={detail}/>
     </div>
     <div className="cc-divider">All payment sources <span>{month ? monthLabel(month) : "All time"}</span></div>
     <Suggestions rows={entries} />
@@ -276,7 +232,7 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
         <MoreRows key={order + month} items={rankSources(entries,order)} render={(g, index) =>
           <button key={g.name} className="cc-source" aria-pressed={current.name === g.name} onClick={event => {
             setSelected(g.name);
-            event.currentTarget.closest(".cc").querySelector("select").focus();
+            event.currentTarget.closest(".cc").querySelector(".cc-controls button, .cc-controls select")?.focus();
           }}>
             <span className="cc-rank">{index + 1}</span>
             <span className="cc-line"><strong>{sourceName(g.name)}</strong>
@@ -284,11 +240,12 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
             </span>
             <span className="cc-meta cc-facts">
               {order !== "count" && <Count value={g.count} />}
-              {order !== "cashback" && <span>{format(g.cashback)} back</span>}
+              {order !== "cashback" && <span>{format(g.cashback)} cashback</span>}
               {order !== "rate" && <span>{percent(g.cashback,g.spend)} rate</span>}
             </span>
           </button>} />
       </Panel>
     </div>
+    </Activity>
   </div>;
 }

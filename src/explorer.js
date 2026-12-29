@@ -1,12 +1,20 @@
+import { estimateSwitch } from "./cardDetails.js";
 import { classification } from "./spendingInsights.js";
 import { monthOf, summarize, transaction } from "./analytics.js";
 import { daysIn, shiftMonth } from "./reports.js";
-import { cardSuggestions, rateOf } from "./cardStats.js";
+import { cardSuggestions } from "./cardStats.js";
 
 export const dimensions = {category:"Category", subType:"Subcategory", payment:"Payment source", merchant:"Merchant"};
 export const initial = {priority:"",query:"",start:"",end:"",min:"",max:"",status:"all",sort:"new",group:"none",
   category:[],subType:[],payment:[],merchant:[]};
 export const labelOf = (row,key) => !row[key] || row[key] === "—" ? "Unspecified" : row[key];
+
+export function amountInPaise(text) {
+  const match = text.trim().match(/^(?:₹|rs\.?|inr)?\s*(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.(\d{1,2}))?$/i);
+  if (!match) return null;
+  const value = Number(match[1].replaceAll(",", "") + (match[2] || "").padEnd(2,"0"));
+  return Number.isSafeInteger(value) ? value : null;
+}
 
 export function parseQuery(query, latest) {
   const rules = {};
@@ -24,6 +32,12 @@ export function parseQuery(query, latest) {
       if (["above","over","more than",">","at least",">="].includes(op))
         rules.min = value + Number(!["at least",">="].includes(op));
       else rules.max = value - Number(!["at most","<="].includes(op));
+      return " ";
+    })
+    .replace(/(^|\s)(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d{1,2})?(?=\s|$|[?!])/g, token=>{
+      const value = amountInPaise(token);
+      if (value === null) return token;
+      rules.exact = value;
       return " ";
     })
     .replace(/\b(show|find|me|my|expenses?|transactions?|for|from|and|in|on)\b/g," ")
@@ -44,7 +58,10 @@ export function matchingTransactions(rows, filters, defaultMonth = "") {
     if ((f.start && r.date < f.start) || (f.end && r.date > f.end)) return false;
     if (Object.keys(dimensions).some(k => f[k].length && !f[k].includes(labelOf(r,k)))) return false;
     const {spend,cashback,refunds} = transaction(r);
+    if (rules.exact !== undefined && spend !== rules.exact) return false;
     if (spend < min || spend > max || (status === "earned" && !cashback) ||
+      (status === "issuer" && !r.reward?.issuer) || (status === "bonus" && !r.reward?.merchant) ||
+      (status === "unsplit" && (!cashback || r.reward)) ||
       (status === "none" && cashback) || (status === "refunds" && !refunds)) return false;
     const text = [r.date,r.description,r.notes,r.merchant,r.category,r.subType,r.payment].join(" ").toLowerCase();
     return rules.words.every(word => text.includes(word));
@@ -82,13 +99,17 @@ export function unusual(entries,history) {
 
 export function opportunities(entries,history) {
   const choices = cardSuggestions(history.filter(r=>!r.refunds));
+  const balances = new Map();
   return choices.flatMap(({name,leaders}) => {
-    const rate = rateOf(leaders[0]);
     const matching = entries.filter(r=>r.subType===name && r.amount>0 && !r.refunds &&
       r.payment && r.payment!=="—" && !leaders.some(g=>g.name===r.payment));
-    const totals = summarize(matching);
-    const extra = Math.round(rate * totals.spend) - totals.cashback;
-    return extra > 0 ? [{name,leaders,extra,entries:matching}] : [];
+    const best = leaders.map(leader => {
+      const next = new Map(balances);
+      return {leader, next, ...estimateSwitch(matching,history,leader,next)};
+    }).sort((a,b)=>b.extra-a.extra)[0];
+    if (!best.extra) return [];
+    for (const [key,value] of best.next) balances.set(key,value);
+    return [{name,leaders:[best.leader],extra:best.extra,entries:best.entries}];
   }).sort((a,b)=>b.extra-a.extra);
 }
 

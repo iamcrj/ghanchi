@@ -28,13 +28,15 @@ export function transaction(row) {
   const spend = Math.round(row.amount * 100);
   const cashback = Math.round((row.cashback ?? 0) * 100);
   const refunds = Math.round((row.refunds ?? 0) * 100);
+  const back = cashback + refunds;
   return {
     row,
     spend,
     cashback,
     refunds,
+    back,
     net: spend - cashback,
-    cashNet: spend - cashback - refunds,
+    cashNet: spend - back,
     rate: spend ? cashback / spend : null,
   };
 }
@@ -43,13 +45,20 @@ export function summarize(rows) {
   let spend = 0;
   let cashback = 0;
   let refunds = 0;
+  let issuer = 0, merchantBonus = 0, attributed = false;
   for (const row of rows) {
     const amounts = transaction(row);
     spend += amounts.spend;
     cashback += amounts.cashback;
     refunds += amounts.refunds;
+    if (row.reward) {
+      attributed = true;
+      issuer += row.reward.issuer;
+      merchantBonus += row.reward.merchant;
+    }
   }
-  return { spend, cashback, refunds, net: spend - cashback, cashNet: spend - cashback - refunds, count: rows.length };
+  const split = attributed ? {issuer, merchantBonus, unsplit:cashback - issuer - merchantBonus} : {};
+  return { ...split, spend, cashback, refunds, net: spend - cashback, cashNet: spend - cashback - refunds, count: rows.length };
 }
 
 export function breakdown(rows, field) {

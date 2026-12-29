@@ -1,6 +1,6 @@
 import { breakdown, monthOf, summarize, transaction } from "../analytics.js";
 import { calendar, daysIn, pad, shiftMonth } from "../reports.js";
-import { cycleDates } from "../cardDetails.js";
+import { cycleDates, performanceRow, remainingLimit, rewardCeiling } from "../cardDetails.js";
 
 export const indiaDate = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"});
 export const gapDays = (a,b) => Math.round((Date.parse(a)-Date.parse(b))/86400000);
@@ -84,21 +84,24 @@ export function intelligence(rows,month,last) {
   return {now,before,limit,forecast,growth,merchant,total,outlier};
 }
 
-export function cardEstimates(rows,cards,amount,today,latest) {
-  const purchases=rows.filter(r=>r.amount>0 && !r.refunds && cards.get(r.payment.trim().toLowerCase())?.type==="Credit card");
+export function cardEstimates(rows,cards,amount,today,latest,history=rows) {
+  const purchases=rows.filter(r=>r.amount>0 && !r.refunds && cards.get(r.payment.trim().toLowerCase())?.type==="Credit card").map(performanceRow);
   const cutoff=shiftMonth(latest.slice(0,7),-2);
   return breakdown(purchases,"payment").filter(g=>g.spend>0).map(g=>{
     const card=cards.get(g.name.trim().toLowerCase());
     const recent=summarize(purchases.filter(r=>r.payment===g.name && monthOf(r)>=cutoff));
-    return {...g, rate:g.cashback/g.spend,recent,extra:Math.round(amount*g.cashback/g.spend),
+    const remaining=remainingLimit(history,card,today);
+    const ceiling=rewardCeiling(card,amount,remaining);
+    const extra=Math.min(ceiling,Math.round(amount*g.cashback/g.spend));
+    return {...g, rate:g.cashback/g.spend,recent,extra,remaining,terms:card.terms,
       days:card.day?cycleDates(card.day,today).daysLeft:null};
-  }).sort((a,b)=>Number(b.count>=3)-Number(a.count>=3)||b.rate-a.rate||b.count-a.count);
+  }).sort((a,b)=>Number(b.count>=3)-Number(a.count>=3)||b.extra-a.extra||b.rate-a.rate||b.count-a.count);
 }
 
-export function simulate(total,selected,months,cut,flat,bestRate) {
+export function simulate(total,selected,months,cut,flat,bestRate,estimate) {
   const fraction=selected.spend ? Math.min(1,cut/100+flat*months/selected.spend) : 0;
   const reduced=Math.round(selected.cashNet*fraction);
-  const rewards=Math.round(Math.max(0,selected.spend*bestRate-selected.cashback)*(1-fraction));
+  const rewards=estimate ? estimate(1-fraction) : Math.round(Math.max(0,selected.spend*bestRate-selected.cashback)*(1-fraction));
   const saving=reduced+rewards;
   return {saving,rewards,reduced,after:total.cashNet-saving,annual:Math.round(saving*12/months)};
 }

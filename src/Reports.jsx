@@ -1,3 +1,5 @@
+import { RewardLink, RewardsAnalytics } from "./RewardViews";
+import { TransactionReturns } from "./TransactionReturns";
 import {SelectField} from "./modern/Controls"
 import { useState } from "react";
 import { breakdown, monthly, summarize, transaction } from "./analytics.js";
@@ -9,6 +11,7 @@ import "./Analytics.css";
 export { Cards } from "./Cards.jsx";
 
 const icons = {
+  Rewards:"M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C2 8 6 -2 12 8C18 -2 22 8 12 8",
   Insights:"M2 18l7-8 5 4 8-10m-7 0h7v7",
   Calendar:"M3 5h18v16H3zM8 3v4m8-4v4M3 10h18M8 15h2m4 0h2",
   Merchants:"M3 10l2-6h14l2 6M5 13v7h14v-7M3 10q3 5 6 0 3 5 6 0 3 5 6 0M10 20v-5h4v5",
@@ -49,7 +52,7 @@ function Entries({rows}) {
       return <div key={row.txnId} className="an-entry">
         <TransactionIcon row={row} />
         <div><strong>{row.merchant || row.description}</strong><span>{date(row.date)} · {row.subType || row.category} · {row.payment}</span></div>
-        <div><strong>{format(item.spend)}</strong><span>Net {format(item.cashNet)}</span></div>
+        <div><strong>{format(item.spend)}</strong><TransactionReturns item={item}/><span>Net {format(item.cashNet)}</span></div>
       </div>;
     })}
     {rows.length > 5 && <button className="an-more" onClick={() => setFull(!full)}>{full ? "Show less" : "Show all " + rows.length}</button>}
@@ -65,7 +68,7 @@ function Summary({entries,days}) {
       ["Net spend",format(totals.cashNet),format(totals.refunds) + " refunded"],
       ["Cashback",format(totals.cashback),percent(totals.cashback,totals.spend) + " effective rate"],
       ["Daily average",format(Math.round(totals.spend / days)),days + (days === 1 ? " calendar day" : " calendar days")],
-    ].map(([label,value,note]) => <div key={label}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
+    ].map(([label,value,note]) => label==="Cashback"?<div key={label}><RewardLink title={label} rows={entries} initial="earned"><span>{label}<strong>{value}</strong></span></RewardLink><span>{note}</span></div>:<div key={label}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
   </div>;
 }
 
@@ -206,7 +209,7 @@ function Merchants({entries}) {
         <div className="an-pair">
           <div>Gross spend<strong>{format(g.spend)}</strong></div>
           <div>Net spend<strong>{format(g.cashNet)}</strong></div>
-          <div>Cashback<strong>{format(g.cashback)}</strong></div>
+          <div><RewardLink title="Merchant cashback" rows={g.entries} initial="earned"><span>Cashback<strong>{format(g.cashback)}</strong></span></RewardLink></div>
           <div>Cashback rate<strong>{percent(g.cashback,g.spend)}</strong></div>
           <div>Average purchase<strong>{format(Math.round(g.spend/g.count))}</strong></div>
           <div>Transactions<strong>{g.count}</strong></div>
@@ -237,14 +240,16 @@ function Records({entries,days}) {
   return <Panel title="Spending records" icon="Records">
     <div className="an-records">{[
       ["Largest purchase",format(largest.spend),detail(largest)],
-      ["Largest cashback",format(reward.cashback),reward.cashback ? detail(reward) : "No cashback recorded"],
+      ["Largest cashback",format(reward.cashback),reward.cashback ? detail(reward) : "No cashback recorded",[reward.row]],
       ["Busiest day",count(busy.count),date(busy.name)],
       ["Highest spend",format(high.spend),monthLabel(high.month)],
       ["Lowest spend",format(low.spend),monthLabel(low.month)],
-      ["Best cashback month",format(best.cashback),best.cashback ? monthLabel(best.month) : "No cashback recorded"],
+      ["Best cashback month",format(best.cashback),best.cashback ? monthLabel(best.month) : "No cashback recorded",entries.filter(r=>r.date.startsWith(best.month))],
       ["No-spend days",days.quiet,"Across the selected dates"],
       ["Longest no-spend streak",days.longest + (days.longest === 1 ? " day" : " days"),"Consecutive days"],
-    ].map(([title,value,note]) => <div key={title}><span>{title}</span><strong>{value}</strong><span>{note}</span></div>)}</div>
+     ].map(([title,value,note,purchases]) => <div key={title}><span>{title}</span>
+      {purchases?<RewardLink title={title} rows={purchases} initial="earned"><strong>{value}</strong></RewardLink>:<strong>{value}</strong>}
+      <span>{note}</span></div>)}</div>
     <p>Monthly records include partial months with activity. No-spend days have no matching spend within the selected dates.</p>
   </Panel>;
 }
@@ -265,7 +270,7 @@ export function Analytics({rows,months,period,chooseMonth,filters,clear,first,la
   }
   return <div className="an">
     <div className="an-toolbar">
-      <div className="an-tabs">{["Insights","Calendar","Merchants","Records"].map(name =>
+      <div className="an-tabs">{["Insights","Rewards","Calendar","Merchants","Records"].map(name =>
         <button key={name} aria-pressed={view===name} onClick={() => setView(name)}><Icon name={name}/>{modern&&name==="Insights"?"Trends":name}</button>)}</div>
       <Choice label="Period" value={selected} change={pick} options={options}/>
     </div>
@@ -276,7 +281,7 @@ export function Analytics({rows,months,period,chooseMonth,filters,clear,first,la
     {!valid ? <p role="alert">Choose a start and end date between {date(first)} and {date(last)}, in order.</p> :
       !days ? <p>No transactions match this period and filters.</p> : <>
         <div className="an-dates">{date(start)} – {date(end)}</div>
-        <Summary entries={entries} days={days.days.length}/>
+        {view==="Rewards"?<RewardsAnalytics rows={entries} history={rows} end={end}/>:<Summary entries={entries} days={days.days.length}/>}
         {view === "Insights" && <>
           <PeriodChange rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>
           <Patterns days={days} entries={entries}/>

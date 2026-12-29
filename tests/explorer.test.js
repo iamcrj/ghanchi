@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchingTransactions, grouped, opportunities, unusual, lifestyle, timeline } from "../src/explorer.js";
+import { amountInPaise, matchingTransactions, grouped, opportunities, unusual, lifestyle, timeline } from "../src/explorer.js";
 
 const row = (date,amount,extra={})=>({date,amount,category:"Food",subType:"Food Delivery",merchant:"Swiggy",payment:"A",...extra});
 const rows = [row("2027-01-20",600,{payment:"B"}),row("2026-12-22",510,{cashback:5,refunds:10}),row("2026-12-02",500),row("2026-11-30",700)];
@@ -42,4 +42,22 @@ test("priority drill-down matches the selected month and keeps categories scoped
   assert.deepEqual(select("Discretionary"),[shopping,food]);
   assert.deepEqual(select("Unassigned"),[misc]);
   assert.deepEqual(select("Discretionary",["Food"]),[food]);
+});
+
+test("quick search accepts exact rupee amounts, including paise and Indian grouping",()=>{
+  for (const text of ["123456.5","₹1,23,456.50","Rs. 123,456.50","INR 123456.50"]) {
+    assert.equal(amountInPaise(text),12345650);
+  }
+  assert.equal(amountInPaise("0"),0);
+  assert.equal(amountInPaise("₹0.05"),5);
+  for (const text of ["12,34","2026-12-01","500.555","",">100"]) assert.equal(amountInPaise(text),null);
+});
+
+test("exact search matches gross amount to the paise, independent of refunds and numeric notes",()=>{
+  const purchase = row("2025-01-01",123456.5,{cashback:25,refunds:10});
+  const entries = [row("2026-02-11",123456.51,{notes:"123456.50"}),purchase];
+  assert.deepEqual(matchingTransactions(entries,{query:"₹1,23,456.50",period:""},"2026-02"),[purchase]);
+  assert.deepEqual(matchingTransactions(entries,{query:"Swiggy INR 123456.5"}),[purchase]);
+  assert.deepEqual(matchingTransactions(entries,{query:"Swiggy ₹500"}),[]);
+  assert.deepEqual(matchingTransactions(rows,{query:"2027"}),[rows[0]]);
 });

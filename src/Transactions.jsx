@@ -1,3 +1,4 @@
+import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
 import RowSummary from "./modern/RowActions";
 import {SelectField} from "./modern/Controls"
 import {Swipe} from "./modern/Controls"
@@ -20,7 +21,7 @@ const modes = {
 };
 const icons = {...modes,Search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
   Filters:"M3 6h18M6 12h12M9 18h6",Down:"m6 9 6 6 6-6"};
-const statusOptions = {all:"All payments",earned:"With cashback",none:"No cashback",refunds:"Refunded"};
+const statusOptions = {all:"All payments",earned:"With cashback",issuer:"Card cashback",bonus:"Merchant bonus",unsplit:"Unsplit cashback",none:"No cashback",refunds:"Refunded"};
 const count = n => n + (n === 1 ? " transaction" : " transactions");
 function Icon({name}) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
@@ -121,7 +122,7 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
   const totals=dates?new Map(grouped(rows,"date").map(g=>[g.name,g.spend])):null
 
   const [limit,setLimit] = useState(20);
-  const {format,percent,hidden} = useMoney();
+  const {format,hidden} = useMoney();
   const groups=dates?grouped(rows.slice(0,limit),"date"):[{name:"all",entries:rows.slice(0,limit)}]
   return <div className="tx-ledger">
     {groups.map(group=><div key={group.name}>
@@ -134,17 +135,20 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
         <RowSummary row={row} open={open}>
           {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
           <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{!dates&&row.date+" · "}{row.subType || row.category} · {row.payment}</span></span>
-          <span><strong>{format(item.spend)}</strong>{!compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}</span>
+          <span><strong>{format(item.spend)}</strong>{!compact&&<span><BackAmount item={item}/> · Net {format(item.cashNet)}</span>}</span>
           <Icon name="Down"/>
         </RowSummary>
         <div className="tx-detail">
           <div>Category<strong>{row.category} · {row.subType || "Unspecified"}</strong></div>
           <div>Notes<strong>{row.notes || row.description}</strong></div>
           <div>Payment<strong>{row.payment}</strong></div>
+          <div>Cashback<strong>{format(item.cashback)}</strong></div>
           <div>Refunds<strong>{format(item.refunds)}</strong></div>
+          <div>Net spend<strong>{format(item.cashNet)}</strong></div>
+          <RewardSplit item={item}/>
         </div>
           {modern&&<div className="gc-tools">
-            {compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}
+            {compact&&<span><BackAmount item={item}/></span>}
             <button onClick={()=>similar(row,false)}>Similar purchases</button>
             {row.merchant&&<button onClick={()=>similar(row,true)}>Merchant history</button>}
             {!hidden&&<button onClick={()=>copy(row.amount)}>Copy amount</button>}
@@ -191,7 +195,7 @@ function Insights({mode,entries,rows}) {
     const choices = opportunities(entries,rows);
     return <>
       <h3>Estimated additional cashback · {format(choices.reduce((n,g)=>n+g.extra,0))}</h3>
-      <p>What if other purchases earned the highest historical rate for their subcategory? We compare cards with at least three purchases each across your history, excluding refunds. Offers, caps and eligibility may differ.</p>
+      <p>What if other purchases earned the highest historical rate for their subcategory? We compare cards with at least three purchases each across your history, excluding refunds. Known merchant bonuses are excluded. Estimates respect recorded purchase minimums and remaining statement limits.</p>
       {choices.map(g=><Drill key={g.name} title={g.name+" · "+g.leaders.map(l=>l.name).join(" or ")}
         note={percent(g.leaders[0].cashback,g.leaders[0].spend)+" historical rate · "+count(g.entries.length)}
         value={"+"+format(g.extra)} entries={g.entries}/>)}
@@ -218,7 +222,7 @@ function Insights({mode,entries,rows}) {
     return <>
       <p>Monthly milestones for matching transactions. Expand any month to see its payments.</p>
       {months.map(g=><Drill key={g.name} title={monthLabel(g.name)}
-        note={[g.partial && "Partial month",g.spend===peak && "Highest spend",best>0 && g.cashback===best && "Most cashback",count(g.count),format(g.cashback)+" back",g.previous?.spend && percent(g.spend-g.previous.spend,g.previous.spend)+" vs prior month"].filter(Boolean).join(" · ")}
+        note={[g.partial && "Partial month",g.spend===peak && "Highest spend",best>0 && g.cashback===best && "Most cashback",count(g.count),format(g.cashback)+" cashback",g.previous?.spend && percent(g.spend-g.previous.spend,g.previous.spend)+" vs prior month"].filter(Boolean).join(" · ")}
         value={format(g.spend)} entries={g.entries}/>)}
     </>;
   }
@@ -244,7 +248,7 @@ function Insights({mode,entries,rows}) {
 
 export default function Transactions({rows,defaultMonth,go,preset,compact,rememberActivity}) {
   const modern=!!go
-  const [expanded,expand]=useState(!!preset?.priority)
+  const [expanded,expand]=useState(!!preset?.priority || ["earned","issuer","bonus","unsplit"].includes(preset?.status))
   const [simple,changeDensity]=useSetting("simpleLedger",null)
   const concise=simple??compact
   function similar(r,merchant){
@@ -273,6 +277,7 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
         ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(visible.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
           <div key={label}><span>{label}</span><strong>{format(value)}</strong><span>{note}</span></div>)}
     </div>}
+    {(!modern||expanded)&&<CashbackSummary total={total}/>}
     <div className="tx-modes">
       {Object.keys(modes).map(name=><button key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}><Icon name={name}/>{name}</button>)}
     </div>

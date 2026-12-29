@@ -1,3 +1,4 @@
+import { performanceRow } from "./cardDetails.js";
 import { breakdown, dayOf, monthOf, summarize, transaction } from "./analytics.js";
 import { daysIn, pad, shiftMonth } from "./reports.js";
 
@@ -83,7 +84,7 @@ export function merchantProfile(rows, merchant) {
   const first = purchases.at(-1).date, last = purchases[0].date;
   const months = (Number(last.slice(0,4))-Number(first.slice(0,4)))*12 + Number(last.slice(5,7))-Number(first.slice(5,7))+1;
   const sources = breakdown(purchases,"payment").sort((a,b) => b.count-a.count);
-  const best = breakdown(purchases.filter(r => r.amount && !r.refunds && r.payment !== "—"),"payment")
+  const best = breakdown(purchases.filter(r => r.amount && !r.refunds && r.payment !== "—").map(performanceRow),"payment")
     .filter(s => s.cashback > 0).sort((a,b) => b.cashback/b.spend - a.cashback/a.spend)[0];
   const category = breakdown(purchases,"category")[0].name;
   const peers = breakdown(rows.filter(r => r.category === category && r.merchant), "merchant");

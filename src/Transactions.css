@@ -99,3 +99,6 @@
 .dark .tx .tx-status[data-status="Possible gap"] { --status-color:#ffd386 }
 .dark .tx .tx-status[data-status="Irregular"] { --status-color:#b6c7ff }
 .tx .tx-status-help summary { font-weight:600; color:var(--r-purple); justify-content:space-between }
+@media (min-width:801px) {
+  .tx .tx-detail { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}

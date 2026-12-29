@@ -1,3 +1,4 @@
+import { BackAmount, RewardSplit } from "./TransactionReturns";
 import {BreakdownCard} from "./BreakdownCard"
 import Transactions from "./Transactions.jsx";
 import SpendingInsights from "./SpendingInsights.jsx";
@@ -60,7 +61,7 @@ function dateLabel(date, full = false) {
   return new Date(date).toLocaleDateString("en-IN", { timeZone: "UTC", day: full ? "numeric" : undefined, month: full ? "short" : "long", year: "numeric" });
 }
 
-export default function RedesignedDashboard({ rows, loading, error, savedAt, onRefresh, settings, classic }) {
+export default function RedesignedDashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings, classic }) {
   const { format: money, percent: rate } = useMoney();
   const [view, setView] = useState("Overview");
   const [recapYear, setRecapYear] = useState("");
@@ -150,7 +151,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
           <Analytics rows={matchingRows} months={months} period={month} chooseMonth={setMonth}
             filters={[category,subType,merchant,payment].filter(Boolean)} clear={clear}
             first={rows.at(-1).date} last={latest.date} /> : <p>No expenses yet.</p>)}
-        {view === "Cards" && <Cards rows={rows} months={months} defaultMonth={defaultMonth} />}
+        {view === "Cards" && <Cards rows={rows} cardDetails={cardDetails} months={months} defaultMonth={defaultMonth} />}
         {view === "Transactions" && <Transactions rows={rows} defaultMonth={defaultMonth} preset={preset} />}
         {view === "Insights" && <SpendingInsights rows={rows} months={months} openTransactions={filters=>{navigate("Transactions",filters);window.scrollTo(0,0)}} />}
         {view === "More" && <More advanced={<>{filters}<Pivot rows={filteredRows} /></>} recapYear={recapYear} rows={rows} asOf={latest?.date} settings={{...settings, onRefresh, savedAt, loading,
@@ -226,7 +227,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
                 </span>
                 <span className="transaction-value">
                   <b>{money(item.spend)}</b>
-                  <small className={item.cashback ? "positive" : ""}>{money(item.cashback)} ({rate(item.cashback, item.spend)}) · Net {money(item.cashNet)}</small>
+                  <small className={item.back ? "positive" : ""}><BackAmount item={item}/> · Net {money(item.cashNet)}</small>
                 </span>
                 <span className="txn-toggle"><Icon name="down" /></span>
               </button>
@@ -239,6 +240,7 @@ export default function RedesignedDashboard({ rows, loading, error, savedAt, onR
                 <span>Cashback<b>{money(item.cashback)} ({rate(item.cashback, item.spend)})</b></span>
                 <span>Refund<b>{money(item.refunds)}</b></span>
                 <span>Net spend<b>{money(item.cashNet)}</b></span>
+          <RewardSplit item={item}/>
               </div>}
             </div>;
           }}</PreviewList>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Columns2, Calculator, CreditCard, CalendarRange, Zap,
   LayoutDashboard,
@@ -26,9 +26,9 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { useSetting } from "../preferences";
-import { monthOf, spendingOptions } from "../analytics";
+import { format, monthOf, spendingOptions, transaction } from "../analytics";
 import { monthLabel } from "../reports";
-import { dimensions } from "../explorer";
+import { amountInPaise, dimensions } from "../explorer";
 import { Modern } from "./context";
 import { empty, subset, keys } from "./data";
 import { Sheet, Choice } from "./Controls";
@@ -73,7 +73,16 @@ function Finder({ rows, go, close, visited, recent, apply }) {
   const text = q.trim().toLowerCase();
   const results = names.filter((n) => n.toLowerCase().includes(text)).map((n) => [n, () => go(n)]);
   if (text) {
-    results.push(["Search transactions for “" + q + "”", () => go("Transactions", { query: q, period: "" })]);
+    const amount = amountInPaise(text);
+    if (amount !== null) {
+      const count = rows.filter(row => transaction(row).spend === amount).length;
+      const query = format(amount);
+      results.push([query + " · " + count + (count === 1 ? " transaction" : " transactions"),
+        () => go("Transactions", { query, period: "" })]);
+    }
+    if (amount === null || /^\d/.test(text)) {
+      results.push(["Search transactions for “" + q + "”", () => go("Transactions", { query: q, period: "" })]);
+    }
     for (const key of ["merchant", "category", "subType", "payment"]) {
       const matches = new Set(rows.map((r) => r[key]).filter((v) => v?.toLowerCase().includes(text)));
       for (const value of [...matches].slice(0, 6)) {
@@ -92,7 +101,7 @@ function Finder({ rows, go, close, visited, recent, apply }) {
       <input
         type="search"
         aria-label="Search pages or expenses"
-        placeholder="Pages, merchants, categories or expenses"
+        placeholder="Amount, merchant, category or page"
         value={q}
         onChange={(e) => set(e.target.value)}
         onKeyDown={(e) => {
@@ -229,6 +238,13 @@ function Reports({ rows }) {
   );
 }
 
+// Keep report controls and expanded rows in memory for back navigation.
+function ReportView({active,children}) {
+  const [seen,setSeen] = useState(active);
+  if (active && !seen) setSeen(true);
+  return seen && <Activity mode={active?"visible":"hidden"}>{children}</Activity>;
+}
+
 export default function Dashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings, classic }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
@@ -242,6 +258,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   const [overrides, set] = useState(null);
   const [palette, changePalette] = useSetting("palette","Forest");
   const [recent, setRecent] = useState([]);
+  const [cardTarget, selectCard] = useState({id:0});
   const [target, setTarget] = useState(null);
   const [undo,setUndo] = useState(null);
   const gesture = useRef(null);
@@ -276,6 +293,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
       set({...empty,month:params.anchor});
     }
     if ((name==="Cards" && params?.source) || (name==="Insights" && params?.merchant)) {
+      if (name==="Cards") selectCard(prev=>({id:prev.id+1,source:params.source}));
       setTarget({params});
       rememberItem(name,params,params.source||params.merchant);
       scroll.current[name]=0;
@@ -552,7 +570,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                 </div>
               }
             >
-              <div key={view} className="gc-page">
+              <div className="gc-page">
                 {view === "Overview" && (
                   <Home
                     {...{ rows, items, matching, filters, go, close }}
@@ -581,16 +599,16 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                     compact={compact}
                   />
                 )}
-                {view === "Cards" && (
-                  <Cards key={target?.params.source} initialSource={target?.params.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
-                )}
+                <ReportView active={view==="Cards"}>
+                  <Cards key={cardTarget.id} initialSource={cardTarget.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
+                </ReportView>
                 {view === "Compare" && (latest
                   ? <Compare comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
                       first={rows.at(-1).date} go={go} edit={()=>show("filters")}/>
                   : <p>No expenses yet.</p>)}
                 {view === "Analytics" && tools}
-                {view === "Analytics" &&
-                  (latest ? (
+                <ReportView active={view==="Analytics"}>
+                  {latest ? (
                     <Analytics
                       rows={matching}
                       months={months}
@@ -604,7 +622,8 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                     />
                   ) : (
                     <p>No expenses yet.</p>
-                  ))}
+                  )}
+                </ReportView>
                 {view === "Insights" && <Insights priorityMonth={drill.params?.priority ? drill.params.period : ""} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
                 {view === "Recurring" &&
                   (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}

@@ -1,3 +1,4 @@
+import { allocateRewards, cardDirectory } from "./cardDetails.js";
 export const apiUrl = import.meta.env.VITE_API_URL?.trim();
 
 const sample = [
@@ -106,7 +107,7 @@ function parseExpenses(data) {
     throw new Error("Apps Script could not load expenses.");
   const rows = Array.isArray(data) ? data : data?.expenses;
   if (!Array.isArray(rows)) throw new Error("Check the Apps Script response.");
-  return rows
+  const parsed = rows
     .map((row, index) => {
       const date = sheetDate(row?.date);
       const category = String(row?.type || row?.category || "Other").trim();
@@ -135,4 +136,5 @@ function parseExpenses(data) {
       return { date, description, notes, merchant, subType, amount, category, payment, cashback, refunds, txnId };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
+  return allocateRewards(parsed, cardDirectory(data?.cardDetails));
 }

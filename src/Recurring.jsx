@@ -1,3 +1,4 @@
+import { TransactionReturns } from "./TransactionReturns";
 import {SelectField} from "./modern/Controls"
 import {Schedule} from "./modern/Extras"
 import { useState } from "react";
@@ -24,7 +25,7 @@ const date = value => new Date(value).toLocaleDateString("en-IN", {day:"numeric"
 const keyOf = bill => JSON.stringify([bill.category,bill.name]);
 
 function History({bill}) {
-  const {format,percent} = useMoney();
+  const {format} = useMoney();
   const {history, missingMonths} = bill;
   const sums = summarize(history);
   const timeline = [
@@ -43,8 +44,8 @@ function History({bill}) {
       return <div key={row.txnId} className="rp-entry">
         <div><strong>{date(row.date)}</strong><span><Icon name="card" />{row.payment}</span></div>
         <div><strong>{format(item.spend)}</strong>
-          {item.cashback > 0 && <span>{format(item.cashback)} back · {percent(item.cashback,item.spend)}</span>}
-          {item.refunds > 0 && <span>{format(item.refunds)} refunded</span>}
+          <TransactionReturns item={item}/>
+          <span>Net {format(item.cashNet)}</span>
         </div>
       </div>;
     })}

@@ -1,3 +1,4 @@
+import { RewardLink } from "../RewardViews";
 import { useState } from "react";
 import { BadgePercent, ChevronDown, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { monthOf, summarize, breakdown } from "../analytics";
@@ -53,13 +54,13 @@ function CashbackGap({ estimates, openTransactions }) {
       )}
       <p className="gap-note">
         <Info aria-hidden="true" />
-        Historical rates use at least 3 purchases per suggested card. Offers and caps may vary.
+        Based on at least 3 purchases per suggested card. Known merchant bonuses are excluded and recorded cycle limits apply.
       </p>
     </section>
   );
 }
 
-export function Wallet({ entries, rows, wallet, current, setSelected, go, month, children }) {
+export function Wallet({ entries, rows, wallet, current, setSelected, go, month, children, rewards }) {
   const [compare, set] = useState("");
   const { format, percent, hidden } = useMoney();
   const index = wallet.findIndex((c) => c.name === current.name);
@@ -88,6 +89,7 @@ export function Wallet({ entries, rows, wallet, current, setSelected, go, month,
           <ChevronRight />
         </button>
       </div>
+      {rewards}
       {!!name && (
         <details className="gc-box">
           <summary>Compare payment sources</summary>
@@ -105,7 +107,8 @@ export function Wallet({ entries, rows, wallet, current, setSelected, go, month,
           {Object.entries({
             spend: "Gross",
             cashback: "Cashback",
-            rate: "Rate",
+            rate: "Total rate",
+            ...(current.issuer != null || second.issuer != null ? {issuer:"Card cashback",merchantBonus:"Merchant bonus"} : {}),
             cashNet: "Net",
             count: "Purchases",
           }).map(([key, title]) => (
@@ -113,7 +116,9 @@ export function Wallet({ entries, rows, wallet, current, setSelected, go, month,
               <span>{title}</span>
               {[current, second].map((c, i) => (
                 <b key={i}>
-                  {key === "count" ? c.count : key === "rate" ? percent(c.cashback, c.spend) : format(c[key])}
+                  {["cashback","issuer","merchantBonus"].includes(key) && c[key]!=null
+                    ? <RewardLink title={title} metric={key} rows={entries.filter(r=>r.payment===(i?name:current.name))}>{format(c[key])}</RewardLink>
+                    : key === "count" ? c.count : key === "rate" ? percent(c.cashback, c.spend) : c[key] == null ? "—" : format(c[key])}
                 </b>
               ))}
             </div>

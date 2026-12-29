@@ -1,3 +1,4 @@
+import { BackAmount, ReturnBreakdown, CashbackSummary } from "../TransactionReturns";
 import RowSummary from "./RowActions";
 import MonthlyStory from "./MonthlyStory";
 import { useState } from "react";
@@ -104,7 +105,7 @@ function Custom({ prefs: p, save, rows, close }) {
 }
 function Activity({ rows, filtered, open, go, title = "Transactions" }) {
   const [limit, set] = useState(10);
-  const { format, percent } = useMoney();
+  const { format } = useMoney();
   return (
     <section className="gc-box">
       <div className="gc-line">
@@ -127,15 +128,14 @@ function Activity({ rows, filtered, open, go, title = "Transactions" }) {
               </span>
               <span>
                 <b>{format(t.spend)}</b>
-                <small>
-                  {format(t.cashback)} back · {percent(t.cashback, t.spend)}
-                </small>
+                <small><BackAmount item={t}/></small>
                 <small>Net {format(t.cashNet)}</small>
               </span>
             </RowSummary>
             <div className="gc-details">
               {r.category} · {r.subType} · {r.payment}
-              <p>{r.notes || r.description}</p>Refunds {format(t.refunds)}
+              <p>{r.notes || r.description}</p>
+              <ReturnBreakdown item={t}/>
             </div>
           </details>
         );
@@ -204,6 +204,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
             options={groups.map((g, i) => [i, g[1]])}
           />
         </div>
+        {groupBy === 3 && <CashbackSummary total={totals}/>}
         <BreakdownCard
           key={icon}
           icon={icon}
@@ -274,7 +275,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
                 <button className="vista-count" onClick={() => open("spend")}>
                   {totals.count.toLocaleString("en-IN")} {totals.count === 1 ? "transaction" : "transactions"}
                   {key === "cashback" && !hidden
-                    ? " · " + percent(totals.cashback, totals.spend) + " back"
+                    ? " · " + percent(totals.cashback, totals.spend) + " cashback"
                     : ""}{" "}
                   <ChevronRight size={14} />
                 </button>
@@ -335,6 +336,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
                     {format(detailTotal.spend)} gross · {format(detailTotal.cashback)} cashback ·{" "}
                     {format(detailTotal.refunds)} refunds
                   </p>
+                  <CashbackSummary total={detailTotal}/>
                   <Activity go={go}
                     rows={detailRows}
                     filtered

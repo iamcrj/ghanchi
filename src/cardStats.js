@@ -1,3 +1,4 @@
+import { performanceRow } from "./cardDetails.js";
 import { breakdown } from "./analytics.js";
 
 export const rateOf = group => group.spend ? group.cashback / group.spend : -1;
@@ -37,7 +38,7 @@ export function categoryRates(rows, field, minimum) {
     buckets.get(label).push(row);
   }
   return Array.from(buckets, ([name, entries]) => {
-    const sources = rankSources(entries, "rate").filter(g => g.spend > 0 && g.count >= minimum);
+    const sources = rankSources(entries.map(performanceRow), "rate").filter(g => g.spend > 0 && g.count >= minimum);
     return { name, sources, spend: sources.reduce((sum, g) => sum + g.spend, 0) };
   }).filter(group => group.sources.length).sort((a,b) => b.spend - a.spend);
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Calculator, CreditCard, ArrowUpRight, Sparkles } from "lucide-react";
 import { useMoney } from "../preferences";
-import { cardDirectory } from "../cardDetails";
+import { cardDirectory, estimateSwitch } from "../cardDetails";
 import { breakdown, summarize } from "../analytics";
 import { monthLabel } from "../reports";
 import { cardEstimates, indiaDate, monthRows, simulate } from "./discovery";
@@ -12,12 +12,13 @@ function Recommendations({list,go,filter}) {
   const {percent,format}=useMoney();
   return <section className="gc-box discover">
     <h2><Sparkles/>Historical card rates</h2>
-    <small>Cards with at least three purchases rank first. Recent rates cover the last three calendar months of data. Refunds are excluded.</small>
+    <small>Cards with at least three purchases rank first. Known merchant bonuses are excluded. Unlisted rates use total recorded cashback. Recent rates cover the last three calendar months of data. Refunds are excluded.</small>
     {list.map((g,i)=><button key={g.name} className="ds-row" onClick={()=>go("Transactions",{...filter,period:"",payment:[g.name]})}>
-      <CreditCard/><span>{g.name} {i===0 && g.count>=3 && g.rate>0 && <em>Top estimate</em>}
+      <CreditCard/><span>{g.name} {i===0 && g.count>=3 && g.extra>0 && <em>Top estimate</em>}
         <small>{g.count} {g.count===1?"purchase":"purchases"} · {g.count>=10?"Stronger":g.count>=3?"Moderate":"Limited"} history</small>
         <small>All time {percent(g.cashback,g.spend)} · Recent {percent(g.recent.cashback,g.recent.spend)}</small>
         {g.days!==null && <small>{g.days===0?"Statement closes today":"Statement closes in "+g.days+" days"}</small>}
+        {g.terms && <small>Up to {g.terms.rate}%{g.terms.base>0 && " above "+format(g.terms.base)}{Number.isFinite(g.remaining) && " · "+format(g.remaining)+" left this cycle"}</small>}
         <b>{format(g.extra)} estimated cashback</b>
       </span><ArrowUpRight/>
     </button>)}
@@ -49,10 +50,11 @@ export default function Planner({rows,cardDetails,months,go,assistant=false}) {
   const selected=summarize(monthRows(matches,focus));
   const total=summarize(base);
   const valid=Number(amount)>0 && Number.isSafeInteger(Math.round(Number(amount)*100));
-  const list=cardEstimates(matches,cardDirectory(cardDetails),valid?Math.round(Number(amount)*100):0,indiaDate(),rows[0].date);
-  const best=list.find(g=>g.count>=3&&g.rate>0);
+  const list=cardEstimates(matches,cardDirectory(cardDetails),assistant&&valid?Math.round(Number(amount)*100):0,indiaDate(),rows[0].date,rows);
+  const best=list.find(g=>g.count>=3&&(assistant?g.extra:g.rate)>0);
   const max=Math.floor(Math.max(0,selected.spend)/100);
-  const result=simulate(total,selected,1,flat?0:cut,flat?Math.min(fixed,max)*100:0,useBest&&best?best.rate:0);
+  const result=simulate(total,selected,1,flat?0:cut,flat?Math.min(fixed,max)*100:0,0,
+    useBest&&best ? fraction=>estimateSwitch(monthRows(matches,focus),rows,best,new Map(),fraction).extra : null);
   const filter={category:[active],...(currentSub?{subType:[currentSub]}:{})};
   return <>
     <div className="ds-switch">
@@ -69,7 +71,7 @@ export default function Planner({rows,cardDetails,months,go,assistant=false}) {
           <label>Purchase amount (₹)<input type="number" min="0.01" step="0.01" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
           {!valid?<small>Enter a positive purchase amount.</small>:best?<div className="ds-hero"><small>Recommended cashback estimate</small>
             <Amount value={best.extra}/>{best.name} · {percent(best.cashback,best.spend)}
-          </div>:<small>At least three purchases with a positive combined cashback rate are needed for a recommendation.</small>}
+          </div>:<small>No positive estimate for this amount. Check the purchase minimum, remaining limit and history of at least three purchases.</small>}
         </>:<>
           <button className="ds-action" disabled={!selected.count} onClick={()=>go("Transactions",{...filter,period:focus})}>
             {format(selected.spend)} gross · {selected.count} {selected.count===1?"purchase":"purchases"} <ArrowUpRight/></button>
@@ -88,7 +90,7 @@ export default function Planner({rows,cardDetails,months,go,assistant=false}) {
           <div className="ds-hero"><small>Potential annual savings</small><Amount value={result.annual}/><span>{format(result.saving)} per month</span></div>
           <div className="ds-kpis"><span>Original net<b>{format(total.cashNet)}</b></span><span>Projected net<b><Amount value={result.after}/></b></span></div>
           <div className="ds-kpis"><span>Lower spending<b>{format(result.reduced)}</b></span><span>Extra cashback<b>{format(result.rewards)}</b></span></div>
-          <small>Repeats {monthLabel(focus)} for 12 months, even if incomplete. Reductions scale recorded rewards and refunds proportionally. Card estimates apply only to remaining spend and assume no caps.</small>
+          <small>Repeats {monthLabel(focus)} for 12 months, even if incomplete. Reductions scale recorded rewards and refunds proportionally. Card estimates use remaining purchases and recorded cycle limits.</small>
           <button className="ds-action" onClick={()=>{setCut(0);setFixed(0);reward(false)}}>Reset scenario</button>
         </section>}
     </div>

@@ -80,7 +80,7 @@ export function Breakdown({ expenses, total, drill, color }) {
       <button key={name} className="ranking" onClick={() => drill(field, name)}
         title={`View expenses for ${name}`}>
         <span>{name === "—" ? "Unspecified" : name}</span>
-        <span>{field === "payment" ? format(cashback) + " back" : percent(spend, total)}</span>
+        <span>{field === "payment" ? format(cashback) + " cashback" : percent(spend, total)}</span>
         <b>{format(spend)}</b>
         <i><i style={{width: total ? spend / groups[0].spend * 100 + "%" : 0,
           background: field === "category" ? color(name) : `hsl(${245 - index * 12} 64% 57%)`}} /></i>

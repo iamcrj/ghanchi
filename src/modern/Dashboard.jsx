@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  Columns2, Calculator, CreditCard, CalendarRange, Zap,
   LayoutDashboard,
   WalletCards,
   ArrowLeftRight,
@@ -36,6 +37,10 @@ import { Sheet, Choice } from "./Controls";
 import Home from "./Home";
 import "@fontsource-variable/inter";
 
+import "./discovery.css";
+const Calendar = lazy(()=>import("./Calendar.jsx"));
+const Planner = lazy(()=>import("./Planner.jsx"));
+const Compare = lazy(() => import("./Compare.jsx"));
 const Cards = lazy(() => import("../Cards.jsx").then((m) => ({ default: m.Cards })));
 const Analytics = lazy(() => import("../Reports.jsx").then((m) => ({ default: m.Analytics })));
 const Transactions = lazy(() => import("../Transactions.jsx"));
@@ -51,6 +56,10 @@ const pages = {
   Insights: Lightbulb,
   More: Ellipsis,
   Analytics: ChartNoAxesCombined,
+  Calendar: CalendarRange,
+  Simulator: Calculator,
+  "Card assistant": CreditCard,
+  Compare: Columns2,
   Recurring: CalendarClock,
   "Year recap": CalendarDays,
   "Advanced reports": Table2,
@@ -61,19 +70,28 @@ const names = Object.keys(pages),
 const route = () => names.find((n) => "#/" + slug(n) === location.hash);
 const fields = { month: "Period", ...dimensions };
 
-function Finder({ rows, go, close, visited }) {
+function Finder({ rows, go, close, visited, recent, apply }) {
   const [q, set] = useState("");
   const text = q.trim().toLowerCase();
   const results = names.filter((n) => n.toLowerCase().includes(text)).map((n) => [n, () => go(n)]);
+  const [saved] = useSetting("views",[]);
+  for(const view of saved) {
+    const label=Object.values(view).filter(Boolean).join(" · ");
+    if(label.toLowerCase().includes(text)) results.push(["Apply · "+label,()=>apply(view)]);
+  }
   if (text) {
     results.push(["Search transactions for “" + q + "”", () => go("Transactions", { query: q, period: "" })]);
     for (const key of ["merchant", "category", "subType", "payment"]) {
       const matches = new Set(rows.map((r) => r[key]).filter((v) => v?.toLowerCase().includes(text)));
-      for (const value of [...matches].slice(0, 6))
+      for (const value of [...matches].slice(0, 6)) {
+        if(key==="merchant") results.push(["Profile · "+value,()=>go("Insights",{merchant:value})]);
+        if(key==="payment") results.push(["Card · "+value,()=>go("Cards",{source:value})]);
+        results.push(["Filter overview · "+dimensions[key]+" · "+value,()=>apply({...empty,[key]:value})]);
         results.push([
           dimensions[key] + " · " + value,
           () => go("Transactions", { [key]: [value], period: "" }),
         ]);
+      }
     }
   }
   return (
@@ -90,6 +108,7 @@ function Finder({ rows, go, close, visited }) {
       />
       {!text && visited.length > 0 && (
         <div className="gc-tools">
+          {recent.map(({name,params,label})=><button className="gc-chip" key={name+label} onClick={()=>go(name,params)}>{label}</button>)}
           {visited.map((n) => (
             <button className="gc-chip" key={n} onClick={() => go(n)}>
               {n}
@@ -108,23 +127,24 @@ function Finder({ rows, go, close, visited }) {
   );
 }
 
-function FilterPanel({ rows, filters, update, close }) {
-  const [f, set] = useState(filters);
+function FilterPanel({ rows, filters, update, close, comparing }) {
+  const [f, set] = useState(comparing ? {...filters,month:""} : filters);
   const opts = spendingOptions(rows, f);
   const count = subset(rows, f).filter((r) => !f.month || monthOf(r) === f.month).length;
   const [saved, save] = useSetting("views", []);
   return (
     <Sheet title="Explore your spending" close={close}>
       <div className="gc-form">
+        {comparing && <small>These filters apply to both periods. Saved months are ignored.</small>}
         {saved.map((s, i) => (
           <div className="gc-line" key={i}>
-            <button onClick={() => set(s)}>{Object.values(s).filter(Boolean).join(" · ")}</button>
+            <button onClick={() => set(comparing ? {...s,month:""} : s)}>{Object.values(s).filter(Boolean).join(" · ")}</button>
             <button aria-label="Remove saved view" onClick={() => save(saved.filter((v) => v !== s))}>
               ×
             </button>
           </div>
         ))}
-        {Object.entries(fields).map(([k, label]) => (
+        {Object.entries(comparing ? dimensions : fields).map(([k, label]) => (
           <Choice
             key={k}
             label={label}
@@ -147,11 +167,11 @@ function FilterPanel({ rows, filters, update, close }) {
         <button
           className="gc-primary"
           onClick={() => {
-            update(f);
+            update(comparing ? {...f,month:filters.month} : f);
             close();
           }}
         >
-          Show {count} transactions
+          {comparing ? "Apply to comparison" : "Show " + count + " transactions"}
         </button>
       </div>
     </Sheet>
@@ -244,6 +264,15 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   );
   const [panel, show] = useState("");
   const [overrides, set] = useState(null);
+  const [palette, changePalette] = useSetting("palette","Forest");
+  const [recent, setRecent] = useState([]);
+  const [target, setTarget] = useState(null);
+  const [undo,setUndo] = useState(null);
+  const gesture = useRef(null);
+  function rememberItem(name,params,label) {
+    setRecent(prev=>[{name,params,label},...prev.filter(x=>x.name!==name||x.label!==label)].slice(0,4));
+  }
+  const [comparison, rememberComparison] = useState(null);
   const [activity, rememberActivity] = useState(null);
   const [drill, select] = useState({ id: 0 });
   const [offline, offlineSet] = useState(!navigator.onLine);
@@ -259,7 +288,23 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   const matching = subset(rows, filters);
   const items = matching.filter((r) => !filters.month || monthOf(r) === filters.month);
   const latest = rows[0]?.date;
+  function updateFilters(next) {
+    if (Object.values(filters).some(Boolean) && !Object.values(next).some(Boolean)) {
+      setUndo(filters);
+      notify("Filters cleared");
+    } else setUndo(null);
+    set(next);
+  }
   function go(name, params) {
+    if (name==="Compare" && params?.ranges) {
+      rememberComparison({anchor:params.anchor,mode:"custom",metric:"spend",field:"category",ranges:params.ranges});
+      set({...empty,month:params.anchor});
+    }
+    if ((name==="Cards" && params?.source) || (name==="Insights" && params?.merchant)) {
+      setTarget({params});
+      rememberItem(name,params,params.source||params.merchant);
+      scroll.current[name]=0;
+    } else setTarget(null);
     show("");
     if (name === "Transactions" && params) {
       rememberActivity(null);
@@ -332,7 +377,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
       return () => clearTimeout(timer);
     }
   }, [toast]);
-  const tools = <Toolbar rows={rows} filters={filters} update={set} open={() => show("filters")} />;
+  const tools = <Toolbar rows={rows} filters={filters} update={updateFilters} open={() => show("filters")} />;
   const info = {
     ...settings,
     rows,
@@ -382,9 +427,20 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
     <Modern.Provider value={true}>
       <MotionConfig reducedMotion="user">
         <div
+          data-palette={palette}
           className={"redesign-shell gc" + (collapsed ? " collapsed" : "") + (compact ? " compact" : "")}
-          onTouchStart={(e) => (pull.current = window.scrollY === 0 && !panel ? e.touches[0] : null)}
+          onTouchStart={(e) => {
+            pull.current = e.touches.length===1 && window.scrollY===0 && !panel ? e.touches[0] : null;
+            gesture.current = e.touches.length===2 ? {time:e.timeStamp} : null;
+          }}
+          onTouchMove={()=>{gesture.current=null}}
+          onTouchCancel={()=>{gesture.current=null;pull.current=null}}
           onTouchEnd={(e) => {
+            if(gesture.current && e.timeStamp-gesture.current.time<400 && !settings.hidden) {
+              settings.saveHidden(true);
+              notify("Amounts hidden");
+            }
+            gesture.current=null;
             const a = pull.current,
               b = e.changedTouches[0];
             if (
@@ -413,7 +469,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
               <small>Workspace</small>
               {["Overview", "Transactions", "Cards", "Recurring"].map((n) => link(n))}
               <small>Explore</small>
-              {["Analytics", "Insights", "Year recap", "Advanced reports"].map((n) => link(n))}
+              {["Analytics", "Compare", "Calendar", "Insights", "Simulator", "Year recap", "Advanced reports"].map((n) => link(n))}
               <div className="rail-bottom">{link("Settings")}</div>
             </nav>
             <button className="gc-chip" onClick={classic} title="Previous design">
@@ -423,6 +479,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
           </aside>
           <nav className="gc-dock" aria-label="Main navigation">
             {names.slice(0, 5).map((n) => link(n, true))}
+            <button className="ds-dock-action" aria-label="Quick actions" onClick={()=>show("quick")}><Zap size={19}/></button>
           </nav>
           <main className="gc-main">
             <div className="gc-head" data-view={view}>
@@ -482,13 +539,22 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                 {savedAt && <p>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</p>}
               </Sheet>
             )}
-            {panel === "find" && <Finder {...{ rows, go, close, visited }} />}
-            {panel === "filters" && <FilterPanel rows={rows} filters={filters} update={set} close={close} />}
-            {loading && <div className="gc-progress" role="status" aria-label="Refreshing expenses" />}
+            {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{updateFilters(v);go("Overview");window.scrollTo(0,0)}} />}
+            {panel === "filters" && <FilterPanel comparing={view === "Compare"} rows={rows} filters={filters} update={updateFilters} close={close} />}
+            {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
+            {panel==="quick" && <Sheet title="Quick actions" close={close}>
+              <div className="gc-options ds-quick">
+                {["Calendar","Compare","Card assistant","Simulator"].map(n=>link(n))}
+                <button onClick={()=>show("find")}><Search/>Search and recent views</button>
+                <button onClick={()=>{settings.saveHidden(!settings.hidden);close()}}><EyeOff/>{settings.hidden?"Show":"Hide"} amounts</button>
+                <small>Tap with two fingers to hide amounts.</small>
+              </div>
+            </Sheet>}
             {toast && (
               <div className="gc-toast" role="status">
                 <Check size={16} />
                 {toast}
+                {undo && toast==="Filters cleared" && <button onClick={()=>{set(undo);setUndo(null);notify("")}}>Undo</button>}
               </div>
             )}
             {(error || offline) && (
@@ -517,9 +583,11 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   <Home
                     {...{ rows, items, matching, filters, go, close }}
                     custom={panel === "custom"}
-                    update={set}
+                    update={updateFilters}
                   />
                 )}
+                {view==="Calendar" && <Calendar {...{rows,cardDetails,go}} initial={filters.month}/>}
+                {["Simulator","Card assistant"].includes(view) && <Planner {...{rows,cardDetails,months,go}} assistant={view==="Card assistant"}/>}
                 {view === "More" && (
                   <div className="gc-box gc-more">
                     {names.slice(5).map((n) => link(n))}
@@ -540,8 +608,13 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   />
                 )}
                 {view === "Cards" && (
-                  <Cards cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
+                  <Cards key={target?.params.source} initialSource={target?.params.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
                 )}
+                {view === "Compare" && (latest
+                  ? <Compare comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
+                      first={rows.at(-1).date} go={go} edit={()=>show("filters")}/>
+                  : <p>No expenses yet.</p>)}
+                {view === "Analytics" && tools}
                 {view === "Analytics" &&
                   (latest ? (
                     <Analytics
@@ -550,7 +623,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                       period={filters.month}
                       chooseMonth={(month) => set({ ...filters, month })}
                       filters={keys.map((k) => filters[k]).filter(Boolean)}
-                      clear={() => set(empty)}
+                      clear={() => updateFilters(empty)}
                       first={rows.at(-1).date}
                       last={latest}
                       modern
@@ -558,7 +631,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   ) : (
                     <p>No expenses yet.</p>
                   ))}
-                {view === "Insights" && <Insights rows={rows} months={months} go={go} />}
+                {view === "Insights" && <Insights key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
                 {view === "Recurring" &&
                   (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}
                 {view === "Year recap" &&
@@ -574,10 +647,11 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   </>
                 )}
                 {view === "Settings" && (
-                  <Settings {...info} layout={{ compact, density, remember, toggle, classic }} />
+                  <Settings {...info} layout={{ compact, density, remember, toggle, classic, palette, changePalette }} />
                 )}
               </div>
             </Suspense>
+            <button className="gc-icon ds-fab" title="Quick actions" aria-label="Quick actions" onClick={()=>show("quick")}><Zap size={20}/></button>
             {top && (
               <button
                 className="gc-icon gc-up"

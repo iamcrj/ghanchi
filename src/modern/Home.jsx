@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef } from "react";
-import { animate, useReducedMotion } from "motion/react";
+import RowSummary from "./RowActions";
+import MonthlyStory from "./MonthlyStory";
+import { useState } from "react";
+import Amount from "./Amount";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,32 +25,10 @@ import walletArt from "./wallet-art.svg";
 import Charts from "./Charts";
 import { pace, monthsBack, recent, ledgerFilters, categoryChanges } from "./data";
 
-const sections = ["Charts", "Breakdowns", "Transactions"];
+const sections = ["Monthly recap", "Charts", "Breakdowns", "Transactions"];
 const metrics = { cashNet: "Net spend", spend: "Gross spend", cashback: "Cashback", refunds: "Refunds" };
 const icons = { cashNet: Receipt, spend: Wallet, cashback: Gift, refunds: Undo2 };
 const defaults = { order: sections, hide: [], metric: "cashNet", category: "", payment: "", name: "" };
-function Amount({ value }) {
-  const { format, hidden } = useMoney(),
-    el = useRef(null),
-    last = useRef(value),
-    reduce = useReducedMotion();
-  useEffect(() => {
-    const start = last.current;
-    last.current = hidden ? null : value;
-    if (hidden || reduce || start === null || start === value) return;
-    const node = el.current;
-    const control = animate(start, value, {
-      duration: 0.38,
-      onUpdate: (n) => (node.textContent = format(Math.round(n))),
-    });
-    return () => control.stop();
-  }, [value, format, hidden, reduce]);
-  return (
-    <strong key={hidden ? "masked" : "visible"} ref={el}>
-      {format(value)}
-    </strong>
-  );
-}
 function Custom({ prefs: p, save, rows, close }) {
   const update = (patch) => save({ ...p, ...patch });
   function move(i, j) {
@@ -104,7 +84,7 @@ function Custom({ prefs: p, save, rows, close }) {
               <button
                 className="gc-icon"
                 aria-label={"Move " + name + " down"}
-                disabled={i === 2}
+                disabled={i === p.order.length - 1}
                 onClick={() => move(i, i + 1)}
               >
                 <ArrowDown size={16} />
@@ -122,7 +102,7 @@ function Custom({ prefs: p, save, rows, close }) {
     </Sheet>
   );
 }
-function Activity({ rows, filtered, open, title = "Transactions" }) {
+function Activity({ rows, filtered, open, go, title = "Transactions" }) {
   const [limit, set] = useState(10);
   const { format, percent } = useMoney();
   return (
@@ -137,7 +117,7 @@ function Activity({ rows, filtered, open, title = "Transactions" }) {
         const t = transaction(r);
         return (
           <details key={i}>
-            <summary className="gc-entry">
+            <RowSummary row={r} open={params=>go("Transactions",params)} className="gc-entry">
               <TransactionIcon row={r} />
               <span>
                 <b>{r.merchant || r.description}</b>
@@ -152,7 +132,7 @@ function Activity({ rows, filtered, open, title = "Transactions" }) {
                 </small>
                 <small>Net {format(t.cashNet)}</small>
               </span>
-            </summary>
+            </RowSummary>
             <div className="gc-details">
               {r.category} · {r.subType} · {r.payment}
               <p>{r.notes || r.description}</p>Refunds {format(t.refunds)}
@@ -169,7 +149,8 @@ function Activity({ rows, filtered, open, title = "Transactions" }) {
   );
 }
 export default function Home({ rows, items, matching, filters, custom, close, go, update }) {
-  const [p, save] = useSetting("homeLayout", defaults);
+  const [prefs, save] = useSetting("homeLayout", defaults);
+  const p = {...prefs, order:[...prefs.order,...sections.filter(n=>!prefs.order.includes(n))]};
   const [detail, inspect] = useState(null);
   const [groupBy, group] = useState(0);
   const { format, percent, hidden } = useMoney();
@@ -209,6 +190,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
     : [];
   const detailTotal = summarize(detailRows);
   const blocks = {
+    "Monthly recap": <MonthlyStory key={month} rows={matching} month={filters.month || matching[0]?.date.slice(0,7)} {...{go,drill}}/>,
     Charts: <Charts {...{ items, matching, series, go, drill, inspect }} asOf={rows[0]?.date} />,
     Breakdowns: (
       <section className="explorer gc-box">
@@ -242,7 +224,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
       </section>
     ),
     Transactions: (
-      <Activity
+      <Activity go={go}
         key={JSON.stringify(filters)}
         rows={filtered ? items : recent(items, rows[0]?.date)}
         filtered={filtered}
@@ -331,7 +313,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
                         {label}{" "}
                         {k === "cashback" && !hidden && <em>{percent(totals.cashback, totals.spend)}</em>}
                       </span>
-                      <b>{format(totals[k])}</b>
+                      <b><Amount value={totals[k]} /></b>
                       <ArrowUpRight size={16} />
                     </button>
                   );
@@ -353,7 +335,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
                     {format(detailTotal.spend)} gross · {format(detailTotal.cashback)} cashback ·{" "}
                     {format(detailTotal.refunds)} refunds
                   </p>
-                  <Activity
+                  <Activity go={go}
                     rows={detailRows}
                     filtered
                     title="Purchases"

@@ -1,3 +1,6 @@
+import Pulse from "./modern/Pulse"
+import {MonthMap} from "./modern/Calendar"
+import {gapDays,indiaDate} from "./modern/discovery"
 import {Choice} from "./modern/Controls"
 import {Modern} from "./modern/context"
 import {Feed} from "./modern/Extras"
@@ -166,7 +169,7 @@ function Changes({rows,month,latest,openMerchant}) {
   </>;
 }
 
-function Merchants({rows,selected,choose}) {
+function Merchants({rows,selected,choose,go}) {
   const {format,percent} = useMoney();
   const [metric,setMetric] = useState("spend");
   const merchants = breakdown(rows.filter(r=>r.merchant),"merchant").map(g=>g.name);
@@ -186,7 +189,9 @@ function Merchants({rows,selected,choose}) {
           ["Net spend",format(g.cashNet)],["Cashback",format(g.cashback)],["Average purchase",format(average(g))],
           ["Transactions / month",(g.count/g.months).toFixed(1)],["Average gap",g.gap === null ? "—" : g.gap.toFixed(1)+" days"],
           ["Most used source",g.source.name],
+          ["Days since purchase",Math.max(0,gapDays(indiaDate(),g.last))],
         ]}/>
+        {go && <button className="ds-action" onClick={()=>go("Transactions",{period:"",merchant:[name]})}>View {count(g.count)}</button>}
         <h4>Highest recorded cashback rate</h4>
         <p>{best ? best.name+" · "+percent(best.cashback,best.spend)+" across "+count(best.count,"non-refunded purchase") : "No eligible cashback recorded."}</p>
       </Panel>
@@ -195,6 +200,7 @@ function Merchants({rows,selected,choose}) {
         {metric==="count" ? <PreviewList items={g.monthly}>{m=><div className="si-line" key={m.name}>{monthLabel(m.name)}<b>{m.count}</b></div>}</PreviewList> :
           <Bars items={g.monthly.map(m=>[monthLabel(m.name),metric==="average" ? average(m) : m.spend,count(m.count)])}/>}
       </Panel>
+      {go && <MonthMap key={name} rows={g.purchases} first={rows.at(-1).date} last={rows[0].date} initial={g.last.slice(0,7)} merchant={name} go={go}/>}
       <Panel title={"Merchant comparison · "+g.category} icon="Merchants">
         <p>Lifetime spending in this merchant’s largest category. Select a merchant to see its profile.</p>
         <Bars items={g.peers.map(p=>[p.name,p.spend,count(p.count)])} choose={choose}/>
@@ -366,10 +372,10 @@ function Trips({rows,trips,save}) {
   </>;
 }
 
-export default function SpendingInsights({rows,months,go}) {
-  const [tab,setTab] = useState("Changes");
+export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant}) {
+  const [tab,setTab] = useState(initialMerchant?"Merchants":"Changes");
   const [period,setPeriod] = useState("");
-  const [merchant,setMerchant] = useState("");
+  const [merchant,setMerchant] = useState(initialMerchant||"");
   const [trips,save,failed] = useSetting("insights:trips",[]);
   const [exclude,setExclude] = useState(false);
   if (!rows.length) return <p>No expenses to analyse yet.</p>;
@@ -378,6 +384,7 @@ export default function SpendingInsights({rows,months,go}) {
   const compared = exclude ? rows.filter(r=>!excluded.has(tripKey(r))) : rows;
   function openMerchant(name) {
     setMerchant(name);
+    rememberMerchant?.(name);
     setTab("Merchants");
     window.scrollTo(0,0);
   }
@@ -390,9 +397,10 @@ export default function SpendingInsights({rows,months,go}) {
       <Pick label="Month" value={month} change={setPeriod} options={months.map(m=>[m,monthLabel(m)])}/>
       {tab==="Changes" && !!trips.length && <label className="si-toggle"><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>Exclude trips and occasions</label>}
     </div>}
+    {go&&tab==="Changes"&&<Pulse rows={compared} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
     {go&&tab==="Changes"&&<Feed rows={compared} month={month} latest={rows[0].date} go={go}/>}
     {tab==="Changes" && <Changes rows={compared} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
-    {tab==="Merchants" && <Merchants rows={rows} selected={merchant} choose={openMerchant}/>}
+    {tab==="Merchants" && <Merchants go={go} rows={rows} selected={merchant} choose={openMerchant}/>}
     {tab==="Habits" && <Habits rows={rows} latest={rows[0]} month={month}/>}
     {tab==="Priorities" && <Priorities rows={rows} months={months} month={month}/>}
     {tab==="Trips" && <Trips rows={rows} trips={trips} save={save}/>}

@@ -211,7 +211,7 @@ function BestRates({ rows }) {
 
 const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Cashback rate",cashNet:"Net spend"};
 
-export function Cards({ rows, months, defaultMonth = "", go, cardDetails }) {
+export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initialSource, rememberSource }) {
   const [view, setView] = useState("Wallet");
   const cards = cardDirectory(cardDetails);
   const hasCycles = [...cards.values()].some(card => card.day);
@@ -219,7 +219,8 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails }) {
   const { format, percent } = useMoney();
   const [period, setPeriod] = useState(null);
   const [favorite,pin]=useSetting("walletFavorite","");
-  const [selected, setSelected] = useState(go?favorite:"");
+  const [selected, selectSource] = useState(initialSource || (go?favorite:""));
+  function setSelected(source) {selectSource(source);rememberSource?.(source)}
   const [order, setOrder] = useState("spend");
   const month = period === "" || months.includes(period) ? period : defaultMonth;
   const entries = rows.filter(r => !month || monthOf(r) === month);
@@ -246,6 +247,7 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails }) {
   const highest = top(rateOf);
   return <div className="cc">
     {views}
+    {enabled && <button className="ds-action" onClick={()=>go("Card assistant")}>Which card should I use? <Glyph name="cards"/></button>}
     <div className="cc-controls">
       <Picker label="Payment source" value={current.name} change={setSelected} options={Object.fromEntries(wallet.map(g => [g.name,sourceName(g.name)]))} />
       <Picker label="Period" value={month} change={setPeriod} options={periods} />

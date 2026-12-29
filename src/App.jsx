@@ -52,8 +52,13 @@ export default function App() {
     function conceal() {
       if (document.hidden) saveHidden(true);
     }
+    function away() { saveHidden(true); }
+    window.addEventListener("pagehide", away);
     document.addEventListener("visibilitychange", conceal);
-    return () => document.removeEventListener("visibilitychange", conceal);
+    return () => {
+      window.removeEventListener("pagehide", away);
+      document.removeEventListener("visibilitychange", conceal);
+    };
   }, [autoHide, hidden, saveHidden]);
 
   useEffect(() => {

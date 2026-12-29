@@ -217,6 +217,9 @@ export default function Settings({ layout, dark, saveDark, hidden, saveHidden, a
       </div>
       <p>System follows your device’s light and dark settings.</p>
       {layout && <>
+        <div className="ds-palettes" role="group" aria-label="Colour palette">
+          {["Forest","Midnight","Ocean","Graphite"].map(name=><button key={name} data-tone={name} aria-pressed={layout.palette===name} onClick={()=>layout.changePalette(name)}>{name}</button>)}
+        </div>
         <Switch label="Compact layout" value={layout.compact} save={layout.density}
           description="Tighten spacing to fit more activity on screen." />
         <Switch label="Remember last page" value={layout.remember} save={layout.toggle}

@@ -1,3 +1,5 @@
+import RowSummary from "./modern/RowActions";
+import {ledgerFilters} from "./modern/data";
 import {SelectField} from "./modern/Controls"
 import {Swipe} from "./modern/Controls"
 import {recent} from "./modern/data"
@@ -49,11 +51,14 @@ function Multi({label,values,options,change}) {
 }
 
 function Saved({filters,apply}) {
+  const [views] = useSetting("views",[]);
   const [saved,save,failed] = useSetting("transactionFilters",[]);
   const [name,setName] = useState("");
   const duplicate = saved.some(item=>item.name===name.trim());
   return <details className="tx-save">
-    <summary><Icon name="Save"/>Saved filters · {saved.length}<Icon name="Down"/></summary>
+    <summary><Icon name="Save"/>Saved filters · {saved.length + views.length}<Icon name="Down"/></summary>
+    {views.length>0 && <div className="tx-chips">{views.map((v,i)=>
+      <button key={i} onClick={()=>apply({...initial,...ledgerFilters(v)})}>{Object.values(v).filter(Boolean).join(" · ")}</button>)}</div>}
     <form onSubmit={e=>{
       e.preventDefault();
       if (!duplicate && name.trim()) {
@@ -75,6 +80,7 @@ function Saved({filters,apply}) {
 function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   const [open,setOpen] = useState(false);
   const panel = useRef(null);
+  const [previous,undo] = useState(null);
   useEffect(() => {
     if (modern && !open) return;
     function dismissMenus(event) {
@@ -97,7 +103,8 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
       <label><Icon name="Search"/><input type="search" aria-label="Search transactions" value={f.query}
         placeholder={modern?"Search":"Search transactions"} onChange={e=>update({query:e.target.value})}/></label>
       <button aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name="Filters"/>Filters</button>
-      <button onClick={()=>apply({...initial,period:""})}>Reset</button>
+      <button onClick={()=>{undo(f);apply({...initial,period:""})}}>Reset</button>
+      {previous && <button onClick={()=>{apply(previous);undo(null)}}>Undo reset</button>}
     </div>
     {(!modern||open)&&<><div className="tx-presets">
       <Saved filters={f} apply={apply}/>
@@ -138,7 +145,7 @@ function Marked({text,query}){
   const i=text.toLowerCase().indexOf(query.toLowerCase())
   return !query||i<0?text:<>{text.slice(0,i)}<mark>{text.slice(i,i+query.length)}</mark>{text.slice(i+query.length)}</>
 }
-function Ledger({rows,modern,similar,query,dates,compact}) {
+function Ledger({rows,modern,similar,query,dates,compact,open}) {
   const [copied,set]=useState("")
   async function copy(text){
     try {await navigator.clipboard.writeText(String(text));set("Copied")} catch {set("Copy unavailable")}
@@ -156,12 +163,12 @@ function Ledger({rows,modern,similar,query,dates,compact}) {
       return <Swipe key={row.txnId} left={modern?()=>similar(row,false):null}>
 
         <details>
-        <summary>
+        <RowSummary row={row} open={open}>
           {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
           <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{!dates&&row.date+" · "}{row.subType || row.category} · {row.payment}</span></span>
           <span><strong>{format(item.spend)}</strong>{!compact&&<span>{format(item.cashback)} back ({percent(item.cashback,item.spend)}) · Net {format(item.cashNet)}</span>}</span>
           <Icon name="Down"/>
-        </summary>
+        </RowSummary>
         <div className="tx-detail">
           <div>Category<strong>{row.category} · {row.subType || "Unspecified"}</strong></div>
           <div>Notes<strong>{row.notes || row.description}</strong></div>
@@ -305,7 +312,7 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
       {invalid ? <p role="alert">{periodError ? "The start date must be on or before the end date." : "Enter a valid nonnegative amount range."}</p> :
         !entries.length ? <p>No transactions match. Try resetting your filters.</p> :
         mode!=="Activity" ? <Insights mode={mode} rows={rows} entries={entries}/> :
-        filters.group==="none" ? <Ledger rows={visible} modern={modern} similar={similar} query={filters.query} dates={modern&&["old","new"].includes(filters.sort)} compact={concise}/> :
+        filters.group==="none" ? <Ledger open={modern ? params=>{apply({...initial,...params});window.scrollTo(0,0)} : null} rows={visible} modern={modern} similar={similar} query={filters.query} dates={modern&&["old","new"].includes(filters.sort)} compact={concise}/> :
         groups.map(g=><Drill key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}
           note={count(g.count)+" · Net "+format(g.cashNet)} value={format(g.spend)} entries={g.entries}/>)}
     </div>

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ChartNoAxesColumn, ArrowUpRight } from "lucide-react";
+import { Maximize2, ChartNoAxesColumn, ArrowUpRight } from "lucide-react";
 import { useMoney } from "../preferences";
 import { monthLabel } from "../reports";
 import { breakdown, summarize, transaction } from "../analytics";
-import { Choice } from "./Controls";
+import { Choice, Sheet } from "./Controls";
 import { pace } from "./data";
 
 const colors = [
@@ -54,7 +54,11 @@ function Area({ series, values, average, mean }) {
     <div className="area-wrap">
       <div
         className="area"
-        onPointerDown={locate}
+        onPointerDown={e=>{
+          if(e.pointerType!=="mouse") e.currentTarget.setPointerCapture(e.pointerId);
+          locate(e);
+        }}
+        onPointerCancel={()=>point(null)}
         onPointerLeave={(e) => {
           if (e.pointerType === "mouse") point(null);
         }}
@@ -89,6 +93,12 @@ function Area({ series, values, average, mean }) {
             className={"sample " + (active === i ? "selected" : "")}
             tabIndex={0}
             onFocus={() => point(i)}
+            onKeyDown={e=>{
+              if(e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+              e.preventDefault();
+              const next = e.key==="ArrowLeft" ? e.currentTarget.previousElementSibling : e.currentTarget.nextElementSibling;
+              if(next?.classList.contains("sample")) next.focus();
+            }}
             onBlur={() => point(null)}
             aria-label={monthLabel(series[i].month) + " " + format(values[i])}
           >
@@ -97,10 +107,10 @@ function Area({ series, values, average, mean }) {
               <b
                 style={{
                   top: y + "%",
-                  translate: i === 0 ? "-16% -145%" : i === values.length - 1 ? "-85% -145%" : "-50% -145%",
+                  translate: (i === 0 ? "-16%" : i === values.length - 1 ? "-85%" : "-50%") + (y < 30 ? " 35%" : " -135%"),
                 }}
               >
-                {format(values[i])}
+                {index!==null && <>{monthLabel(series[i].month)}<br/></>}{format(values[i])}
               </b>
             )}
             <span>{monthLabel(series[i].month).split(" ")[0]}</span>
@@ -198,6 +208,16 @@ export function Spark({ values, prior = [], wide = false }) {
     </svg>
   );
 }
+function ChartPanel({name,type,children}) {
+  const [full,set]=useState(false);
+  return <section className={"gc-box "+type}>
+    {full ? <Sheet title={name} close={()=>set(false)}>
+      <div className="ds-focus">{children}</div>
+    </Sheet> : children}
+    <button className="gc-link ds-expand" onClick={()=>set(true)} aria-label={"Expand "+name}><Maximize2 size={15}/> Focus</button>
+  </section>;
+}
+
 function Trend({ series, rows, asOf, go }) {
   const [metric, set] = useState("spend"),
     [mode, choose] = useState("Trend"),
@@ -213,7 +233,7 @@ function Trend({ series, rows, asOf, go }) {
   const comparison = pace(rows, end, asOf, metric);
   if (!end) return null;
   return (
-    <section className="gc-box trend-panel">
+    <ChartPanel name="Spending trend" type="trend-panel">
       <div className="gc-line">
         <h2>
           <ChartNoAxesColumn />
@@ -338,7 +358,7 @@ function Trend({ series, rows, asOf, go }) {
       <button className="gc-link" onClick={() => go("Year recap")}>
         Year recap <ArrowUpRight size={15} />
       </button>
-    </section>
+    </ChartPanel>
   );
 }
 function Mix({ items, open }) {
@@ -368,7 +388,7 @@ function Mix({ items, open }) {
   const min = Math.min(0, ...flow),
     span = Math.max(0, ...flow) - min || 1;
   return (
-    <section className="gc-box mix-panel">
+    <ChartPanel name="Spending mix" type="mix-panel">
       <div className="gc-line">
         <h2>Spending mix</h2>
         <Choice
@@ -456,7 +476,7 @@ function Mix({ items, open }) {
           </div>
         </>
       )}
-    </section>
+    </ChartPanel>
   );
 }
 export default function Charts({ items, series, matching, asOf, go, drill, inspect }) {

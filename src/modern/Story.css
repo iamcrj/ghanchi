@@ -1,0 +1,18 @@
+.overview-blocks > [data-block="Monthly recap"] {grid-column:1/-1}
+.gc .gc-box.month-story {display:flex;gap:10px;flex-wrap:wrap;padding:10px}
+.gc .month-story > button {display:flex;gap:10px;align-items:center;flex:1 1 245px;min-height:48px;padding:10px 14px;background:var(--r-soft);color:var(--r-purple);border-radius:14px;font-weight:620}
+.gc .month-story > button + button {background:var(--r-bg)}
+.month-story > button svg:last-child {margin-left:auto;width:16px}
+.story-stage {padding:22px;background:linear-gradient(135deg,#113f34,#196047);color:white;border-radius:22px;touch-action:pan-y}
+.story-steps {display:flex;gap:5px}
+.story-steps i {background:#ffffff40;height:4px;flex:1;border-radius:4px}
+.story-steps i[data-filled=true] {background:#dbf79d}
+.story-slide {display:grid;gap:12px;overflow-wrap:anywhere;min-height:265px;align-content:center}
+.story-slide > svg {color:#dbf79d;margin:14px 0}
+.story-slide strong {font-size:clamp(26px,6vw,36px);line-height:1.15;letter-spacing:-.04em}
+.gc .story-slide button,.gc .story-nav button {display:flex;align-items:center;gap:6px;min-height:44px;font-weight:600}
+.gc .story-slide button {color:#dbf79d}
+.story-nav {margin-top:14px}
+@media(prefers-reduced-motion:no-preference){.story-slide {animation:gc-in .25s ease}}
+.gc summary[data-hold] {-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.gc .gc-sheet .row-actions button {min-height:44px;padding:10px;background:var(--r-bg);border-radius:10px;overflow-wrap:anywhere}

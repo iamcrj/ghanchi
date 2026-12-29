@@ -77,7 +77,32 @@
 .gc .discover .ds-hero small {color:#f2faf6}
 .gc .ds-preview {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--r-soft);border-radius:12px;padding:12px;font-size:13px}
 .gc .ds-preview strong {color:var(--r-purple)}
-.gc .gc-sheet .ds-quick button {justify-content:flex-start;gap:12px;font-weight:600}
+.gc .ds-quick {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.gc .gc-sheet .ds-quick button {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-height:50px;
+  padding:8px;
+  border-radius:12px;
+  text-align:left;
+  color:var(--r-ink);
+  font-size:14px;
+  font-weight:580;
+  line-height:1.4;
+}
+.gc .ds-quick button > svg {
+  box-sizing:border-box;
+  width:34px;
+  height:34px;
+  padding:7px;
+  border-radius:11px;
+  background:var(--r-soft);
+  color:var(--r-purple);
+}
+.gc .gc-sheet .ds-quick button:hover {background:var(--r-bg)}
 .gc .ds-quick small {margin-top:10px;color:var(--r-muted)}
 .gc .ds-switch button:focus-visible,.gc .discover button:focus-visible {outline:2px solid var(--r-purple)}
 .gc .gc-dock button.ds-dock-action {flex:0 0 42px;min-height:42px;height:42px;align-self:center;background:var(--pine);color:var(--lime)}
@@ -95,7 +120,6 @@
 }
 @media(max-width:360px){
   .gc .gc-dock button {font-size:9px}
-  .gc .gc-dock button.ds-dock-action {flex-basis:36px}
 }
 .gc .discover button.ds-stat {display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;background:var(--r-soft);border-radius:18px;padding:16px;gap:4px}
 .gc .ds-stat > svg {grid-area:1/2/3/3}

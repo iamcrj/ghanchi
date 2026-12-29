@@ -517,10 +517,18 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
             {panel === "filters" && <FilterPanel comparing={view === "Compare"} rows={rows} filters={filters} update={updateFilters} close={close} />}
             {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
             {panel==="quick" && <Sheet title="Quick actions" close={close}>
-              <div className="gc-options ds-quick">
-                {["Calendar","Compare","Card assistant","Simulator"].map(n=>link(n))}
-                <button onClick={()=>show("find")}><Search/>Search and recent views</button>
-                <button onClick={()=>{settings.saveHidden(!settings.hidden);close()}}><EyeOff/>{settings.hidden?"Show":"Hide"} amounts</button>
+              <div className="ds-quick">
+                {["Calendar","Compare","Card assistant","Simulator"].map(name=>{
+                  const Icon = pages[name];
+                  return <button key={name} onClick={()=>go(name)}>
+                    <Icon aria-hidden="true"/><span>{name}</span>
+                  </button>;
+                })}
+                <button onClick={()=>show("find")}><Search aria-hidden="true"/><span>Search and recent views</span></button>
+                <button onClick={()=>{settings.saveHidden(!settings.hidden);close()}}>
+                  {settings.hidden ? <Eye aria-hidden="true"/> : <EyeOff aria-hidden="true"/>}
+                  <span>{settings.hidden?"Show":"Hide"} amounts</span>
+                </button>
                 <small>Tap with two fingers to hide amounts.</small>
               </div>
             </Sheet>}

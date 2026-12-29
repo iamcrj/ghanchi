@@ -501,7 +501,12 @@
   padding-top: 12px;
   border-top: 1px solid var(--r-rule);
   width: 100%;
+}
+.gc .gc-box.trend-panel .gc-link:not(.ds-expand) {
   justify-content: space-between;
+}
+.gc .gc-box .gc-link.ds-expand {
+  justify-content: flex-start;
 }
 .mix-body {
   display: grid;

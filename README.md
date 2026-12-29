@@ -36,11 +36,35 @@ Gross spend is the sum of `amount`. Net spend is `amount - cashback - refunds`. 
 - **Overview** shows transaction details on selection. Privacy mode under Settings masks amounts on screen. It does not restrict API access.
 - **More** includes recurring estimates, annual summaries and settings. A recurring estimate needs one positive charge per month for three consecutive months with matching category and note and a maximum ten-day spread in payment dates. Selecting an expected payment reveals all recorded past payments and highlights missing months for review. Estimates use the last amount and median payment day. Annual cost assumes twelve similar payments.
 - **More → Settings** offers Light, Dark and System themes. Hide when away switches on Hide amounts when the page becomes hidden. Turn off Hide amounts to reveal values again. Expense data shows the transaction count, last refresh and cache expiry. Clearing the cache removes the browser’s saved expense copy and preserves preferences. The current view stays available until reload.
-- **Installation** is available in Settings. Run `npm run build` followed by `npm run preview` to test the installable version locally. On HTTPS or localhost the service worker caches the app files. Offline expenses require a previously loaded, unexpired cache.
+- **Installation** is available in Settings. Run `npm run build` followed by `npm run preview` to test the installable version locally. On HTTPS or localhost the service worker caches the app files. A new sign-in requires network access, even when expenses are cached.
 
 ## Local preview
 
-Use Node.js 22.12+ and run `npm ci`, then `npm run dev`. Without a URL the page shows labeled sample data. Run `npm run lint` and `npm run build` before publishing.
+Use Node.js 22.12+. Copy `.env.example` to `.env` and configure `VITE_AUTH_API_URL`. Run `npm ci`, then `npm run dev`. Without `VITE_API_URL` the page shows sample expenses after sign-in. Run `npm run lint` and `npm run build` before publishing.
+
+## Passphrase sign-in
+
+Set `VITE_AUTH_API_URL` to the direct HTTPS authentication endpoint. Local development also accepts HTTP on localhost. During `npm run dev`, the browser posts to `/__ghanchi/auth` on the same local origin. Vite forwards the request to the configured authentication endpoint. Restart Vite after editing the environment.
+
+GitHub Pages and production builds contact the Worker directly. The Worker must return `Access-Control-Allow-Origin: https://iamcrj.github.io` on both successful and failed authentication responses. Use the exact origin of the published site if it changes. The origin excludes the repository path. A browser can reject an HTTP 200 response that curl can read.
+
+For a Cloudflare Worker, keep the existing verification logic and wrap its response before returning it. This example assumes that the existing handler is named `verify`.
+
+```js
+const result = await verify(request, env);
+const response = new Response(result.body, result);
+response.headers.set("Access-Control-Allow-Origin", "https://iamcrj.github.io");
+response.headers.set("Cache-Control", "no-store");
+return response;
+```
+
+GhanChi rejects blank input and sends a POST with the UTF-8 passphrase encoded as raw Base64 text (`text/plain;charset=UTF-8`). Only a direct HTTP 200 grants access. Return 401 or 403 for an invalid passphrase. A 200 response containing an error message still grants access. Redirects, timeouts, and missing configuration block sign-in.
+
+After a successful sign-in the browser remembers access across reloads, tabs and restarts, with no automatic expiry. **Settings → Privacy → Sign out** clears the remembered sign-in and expense cache, and signs out other tabs on the same site. Clearing site data or changing either API URL also requires signing in again. If persistent storage is blocked, access lasts only for the current page. The app saves neither the passphrase nor its Base64 encoding.
+
+The browser marker is editable and cannot be revoked by changing the passphrase on the Worker. Anyone using the same browser profile can view expenses until sign-out. Use a dedicated passphrase and avoid logging request bodies.
+
+This controls the dashboard UI only. Both Vite URLs are visible in built code. The expense endpoint must independently enforce authorization to protect its data. The existing local cache remains readable on the device until cleared.
 
 ## Google Sheets
 
@@ -76,5 +100,5 @@ An existing API may return an array or the following JSON object.
 ## GitHub Pages
 
 1. In the target GitHub repository, select **Settings → Pages → Source → GitHub Actions**.
-2. Add VITE_API_URL as a repository variable under **Settings → Secrets and variables → Actions → Variables**. Leave it unset for the demo.
+2. Under **Settings → Secrets and variables → Actions → Variables**, add `VITE_AUTH_API_URL` for sign-in and `VITE_API_URL` for expenses. Only the expense URL can be omitted for sample data. Never put passphrases or credentials in either variable.
 3. Push the project to main. The included workflow builds and deploys dist. Relative asset paths support repository subdirectories. Run the workflow again after changing the URL. Use the dashboard refresh button to see sheet edits immediately.

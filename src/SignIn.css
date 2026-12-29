@@ -1,0 +1,36 @@
+.signin {
+  min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+  padding:clamp(16px,5vw,44px);color:#152e26;background:radial-gradient(ellipse at 50% 30%,#dfede2,transparent 65%),#f5f6f1;
+  font:14px/1.5 "Inter Variable",system-ui,sans-serif
+}
+.signin-panel {
+  width:min(100%,430px);min-width:0;border-radius:26px;overflow:hidden;background:white;
+  box-shadow:0 20px 70px #0c382416,0 2px 6px #0c382409
+}
+.signin-cover {
+  position:relative;isolation:isolate;overflow:hidden;height:clamp(124px,32vw,162px);
+  padding:clamp(20px,5vw,34px);display:flex;align-items:center;
+  background:repeating-radial-gradient(ellipse at 105% 140%,transparent 0 12px,#defaa411 13px 14px),linear-gradient(115deg,#0a332a,#17644d);
+}
+.signin-brand {display:flex;align-items:center;gap:8px;color:white;font-size:clamp(20px,5vw,26px);font-weight:750;letter-spacing:-.05em}
+.signin-brand svg {color:#d9f99d}
+.signin-cover img {position:absolute;width:59%;right:-7%;bottom:2%;z-index:-1}
+.signin form {padding:clamp(22px,6vw,36px)}
+.signin h1 {font-size:28px;color:inherit}
+.signin p {color:#596d63;margin:7px 0 24px}
+.signin label {font-weight:650;font-size:13px}
+.signin-field {display:flex;align-items:center;gap:10px;padding-left:14px;margin-top:7px;border-radius:14px;border:1px solid #cdd9ce;color:#506d61}
+.signin-field:focus-within {border-color:#17654d;box-shadow:0 0 0 3px #17654d1a}
+.signin-field input {min-width:0;flex:1;font:inherit;font-size:16px;background:white;color:#152e26;border:0;outline:0;padding:0;height:50px}
+.signin button {display:flex;align-items:center;justify-content:center;cursor:pointer;border:0;padding:0;box-shadow:none}
+.signin-field button {width:46px;height:46px;background:transparent;color:#506d61}
+.signin button:focus-visible {outline:3px solid #8ab9a7;outline-offset:2px}
+.signin button:disabled {opacity:.62;cursor:default}
+.signin .signin-submit {width:100%;border-radius:14px;background:#125740;color:white;font-weight:650;gap:10px;height:50px;margin-top:22px}
+.signin .signin-submit:enabled:hover {background:#0e4433}
+.signin [role=alert] {display:flex;align-items:flex-start;gap:8px;color:#a63227;margin-top:14px;font-size:13px}
+.signin svg {flex:none}
+@media(prefers-reduced-motion:no-preference){
+  .signin .signin-submit:disabled .lucide-loader-circle {animation:signin-spin 1s linear infinite}
+}
+@keyframes signin-spin {to{transform:rotate(360deg)}}

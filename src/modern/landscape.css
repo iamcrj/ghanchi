@@ -153,8 +153,7 @@
   margin-top: 10px;
 }
 .gc aside nav button,
-.gc aside nav button:nth-child(5),
-.gc aside .gc-chip {
+.gc aside nav button:nth-child(5) {
   color: #dfebe5;
   padding: 0 14px;
   font-size: 14px;
@@ -164,8 +163,7 @@
   margin: 0;
   border-radius: 12px;
 }
-.gc aside nav button:hover,
-.gc aside .gc-chip:hover {
+.gc aside nav button:hover {
   background: #ffffff12;
   color: white;
 }
@@ -184,15 +182,6 @@
 .gc .rail-bottom button {
   width: 100%;
 }
-.gc aside .gc-chip {
-  background: none;
-  color: #b5d1c6;
-  border: none;
-  gap: 13px;
-  justify-content: flex-start;
-  font-size: 12px;
-  margin-top: -22px;
-}
 .gc.collapsed .rail-brand {
   flex-direction: column;
 }
@@ -201,9 +190,6 @@
 }
 .gc.collapsed aside nav small {
   display: none;
-}
-.gc.collapsed aside .gc-chip {
-  justify-content: center;
 }
 .gc .gc-dock button i {
   background: var(--lime);
@@ -652,9 +638,6 @@
   }
   .gc aside .redesign-brand {
     padding: 0;
-  }
-  .gc aside .gc-chip {
-    justify-content: center;
   }
   .gc .totals-row button {
     gap: 0 9px;
@@ -1336,14 +1319,6 @@
 }
 .gc .gc-sheet .gc-options button {
   border-radius: 12px;
-}
-.gc .prefs button.back-design {
-  margin-top: 18px;
-  background: transparent;
-  padding: 0;
-  border: 0;
-  color: var(--r-purple);
-  height: auto;
 }
 .gc .pref-switch input {
   background: var(--r-muted);

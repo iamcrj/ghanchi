@@ -245,7 +245,7 @@ function ReportView({active,children}) {
   return seen && <Activity mode={active?"visible":"hidden"}>{children}</Activity>;
 }
 
-export default function Dashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings, classic }) {
+export default function Dashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
@@ -464,10 +464,6 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
               {["Analytics", "Compare", "Calendar", "Insights", "Simulator", "Year recap", "Advanced reports"].map((n) => link(n))}
               <div className="rail-bottom">{link("Settings")}</div>
             </nav>
-            <button className="gc-chip" onClick={classic} title="Previous design">
-              <RotateCw size={16} />
-              <span>Previous design</span>
-            </button>
           </aside>
           <nav className="gc-dock" aria-label="Main navigation">
             {names.slice(0, 5).map((n) => link(n, true))}
@@ -583,9 +579,6 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                 {view === "More" && (
                   <div className="gc-box gc-more">
                     {names.slice(5).map((n) => link(n))}
-                    <button onClick={classic}>
-                      <RotateCw size={18} /> Previous design <ChevronRight size={16} />
-                    </button>
                   </div>
                 )}
                 {view === "Transactions" && (
@@ -640,7 +633,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
                   </>
                 )}
                 {view === "Settings" && (
-                  <Settings {...info} layout={{ compact, density, remember, toggle, classic, palette, changePalette }} />
+                  <Settings {...info} layout={{ compact, density, remember, toggle, palette, changePalette }} />
                 )}
               </div>
             </Suspense>

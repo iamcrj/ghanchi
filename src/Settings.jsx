@@ -102,7 +102,7 @@ function Install({ install, setInstall }) {
   </Group>;
 }
 
-export default function Settings({ layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
+export default function Settings({ onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
   const [checks, setChecks] = useState(false);
   return <div className="prefs">
     <div className="pref-heading"><h2>Settings</h2>
@@ -133,12 +133,12 @@ export default function Settings({ layout, dark, saveDark, hidden, saveHidden, a
       </>}
       <Switch label="Always show current month" value={latestMonth} save={changeLatestMonth}
         description="Start Overview, Analytics, Cards and Pivot on the latest month with expenses. You can still change the period." />
-      {layout && <button type="button" className="back-design" onClick={layout.classic}>Use previous design</button>}
     </Group>
     <Group icon="shield" title="Privacy">
       <Switch label="Hide amounts" description="Mask amounts and rates on screen." value={hidden} save={saveHidden} />
       <Switch label="Hide when away" description="Hide amounts when you switch tabs or minimize the app. Turn off Hide amounts to reveal them again." value={autoHide} save={saveAutoHide} />
       <p>Labels and charts remain visible. These controls don’t restrict access to stored data or the API.</p>
+      <div className="pref-actions"><button onClick={onSignOut}>Sign out</button></div>
     </Group>
     <DataSettings key={data.savedAt} {...data} />
     <Install install={install} setInstall={setInstall} />

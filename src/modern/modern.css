@@ -279,9 +279,6 @@
 .gc nav button:hover {
   color: var(--r-purple);
 }
-.gc aside .gc-chip {
-  margin-top: auto;
-}
 .gc aside nav button:nth-child(5) {
   margin-top: 21px;
 }
@@ -1072,9 +1069,6 @@ body:has(.gc-sheet[open]) {
 }
 .gc aside nav button {
   padding: 0 14px;
-}
-.gc aside .gc-chip {
-  padding-inline: 10px;
 }
 .gc .gc-wallet summary {
   display: list-item;

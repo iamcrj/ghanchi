@@ -53,7 +53,7 @@ export function matchingTransactions(rows, filters, defaultMonth = "") {
   const max = Math.min(rules.max ?? Infinity, f.max === "" ? Infinity : Math.round(Number(f.max)*100));
   const status = rules.status || f.status;
   const matched = rows.filter(r => {
-    if (period && monthOf(r) !== period) return false;
+    if (period && !r.date.startsWith(period)) return false;
     if (f.priority && classification(r) !== f.priority) return false;
     if ((f.start && r.date < f.start) || (f.end && r.date > f.end)) return false;
     if (Object.keys(dimensions).some(k => f[k].length && !f[k].includes(labelOf(r,k)))) return false;

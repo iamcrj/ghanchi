@@ -44,9 +44,9 @@ function buckets(rows, key) {
   return result;
 }
 
-export function behaviour(rows, month) {
+export function behaviour(rows, month, scope=month) {
   const purchases=rows.filter(r=>r.amount>0 && monthOf(r)<=month);
-  const current=purchases.filter(r=>monthOf(r)===month);
+  const current=purchases.filter(r=>r.date.startsWith(scope));
   const total=summarize(current).spend;
   const small=[50,100,250,500].map(limit=>{
     const entries=current.filter(r=>transaction(r).spend<=limit*100);
@@ -59,6 +59,7 @@ export function behaviour(rows, month) {
   const clusters=Array.from(buckets(current,r=>r.date),([date,entries])=>({
     date,entries,...summarize(entries)
   })).filter(g=>g.count>=3).sort((a,b)=>b.count-a.count || b.spend-a.spend);
+  if (scope!==month) return {total,small,top,frequency,clusters,categories:[]};
   // Use the same calendar cutoff in every month, including partial months.
   const months=Array.from({length:6},(_,i)=>shiftMonth(month,i-5));
   const cutoff=Math.min(...months.map(daysIn),rows.length && monthOf(rows[0])===month?dayOf(rows[0]):31);

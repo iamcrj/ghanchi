@@ -61,7 +61,7 @@ export function Sheet({ title, close, children, anchor }) {
   );
 }
 
-export function Choice({ label, value, options, change, disabled, compact = false }) {
+export function Choice({ label, value, options, change, disabled, compact = false, placeholder }) {
   const [anchor, set] = useState(null),
     [q, search] = useState("");
   const selected = options.find(([v]) => String(v) === String(value));
@@ -71,8 +71,8 @@ export function Choice({ label, value, options, change, disabled, compact = fals
       {!compact && <small>{label}</small>}
       <button
         type="button"
-        title={String(selected?.[1] ?? value)}
-        aria-label={label + " · " + (selected?.[1] || value)}
+        title={String(selected?.[1] ?? placeholder ?? value)}
+        aria-label={label + " · " + (selected?.[1] || placeholder || value)}
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={!!anchor}
@@ -81,7 +81,7 @@ export function Choice({ label, value, options, change, disabled, compact = fals
           set(e.currentTarget);
         }}
       >
-        <span>{selected?.[1] ?? value}</span>
+        <span>{selected?.[1] ?? placeholder ?? value}</span>
         <ChevronDown size={16} />
       </button>
       {anchor && (

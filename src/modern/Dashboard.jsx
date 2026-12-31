@@ -13,7 +13,6 @@ import {
   Settings as Gear,
   PanelLeft,
   ChevronRight,
-  ChevronLeft,
   Settings2,
   Search,
   Eye,
@@ -26,13 +25,14 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { useSetting } from "../preferences";
-import { format, monthOf, spendingOptions, transaction } from "../analytics";
-import { monthLabel } from "../reports";
+import { format, monthOf, transaction } from "../analytics";
+import PeriodPicker from "./PeriodPicker";
+import { asFilters, defaultPeriod } from "../periods";
 import { amountInPaise, dimensions } from "../explorer";
 import RefreshChanges from "./RefreshChanges";
 import "./Exploration.css";
 import { Modern, MerchantNavigation } from "./context";
-import { empty, subset, keys } from "./data";
+import { empty, subset, keys, filterOptions, changeFilter, periodRows } from "./data";
 import { Sheet, Choice } from "./Controls";
 import Home from "./Home";
 import "@fontsource-variable/inter";
@@ -68,7 +68,11 @@ const pages = {
 const names = Object.keys(pages),
   slug = (name) => name.toLowerCase().replaceAll(" ", "-");
 const route = () => names.find((n) => "#/" + slug(n) === location.hash);
-const fields = { month: "Period", ...dimensions };
+function ReportPeriod({rows, filters, update}) {
+  const months = [...new Set(subset(rows, filters).map(monthOf))];
+  return <PeriodPicker months={months} value={filters.month || filters.year}
+    change={period=>update({...filters,...asFilters(period)})}/>;
+}
 
 function Finder({ rows, go, close, visited, recent, apply }) {
   const [q, set] = useState("");
@@ -133,23 +137,26 @@ function Finder({ rows, go, close, visited, recent, apply }) {
 
 function FilterPanel({ rows, filters, update, close, comparing }) {
   const [f, set] = useState(comparing ? {...filters,month:""} : filters);
-  const opts = spendingOptions(rows, f);
-  const count = subset(rows, f).filter((r) => !f.month || monthOf(r) === f.month).length;
+  const opts = filterOptions(rows, f);
+  const count = periodRows(subset(rows, f), f).length;
+  const overview = filters.year !== undefined;
+
   return (
     <Sheet title="Explore your spending" close={close}>
       <div className="gc-form">
         {comparing && <small>These filters apply to both periods.</small>}
-        {Object.entries(comparing ? dimensions : fields).map(([k, label]) => (
+        {!comparing && <ReportPeriod rows={rows} filters={f} update={set}/> }
+        {Object.entries(dimensions).map(([k, label]) => (
           <Choice
             key={k}
             label={label}
             value={f[k]}
-            change={(v) => set({ ...f, [k]: v })}
-            options={[["", "All"], ...opts[k].map((v) => [v, k === "month" ? monthLabel(v) : v])]}
+            change={(v) => set(changeFilter(f, k, v))}
+            options={[["", "All"], ...opts[k].map(v=>[v,v])]}
           />
         ))}
         <div className="gc-line">
-          <button onClick={() => set(empty)}>Clear all</button>
+          <button onClick={() => set(overview ? {...empty, year:""} : empty)}>Clear all</button>
         </div>
         <button
           className="gc-primary"
@@ -166,6 +173,7 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
 }
 
 function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
+  const overview = f.year !== undefined;
   const active = keys.filter((k) => f[k]);
   if (chipsOnly)
     return active.length ? (
@@ -175,43 +183,15 @@ function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
             {f[k]} ×
           </button>
         ))}
-        <button onClick={() => update(empty)}>Clear all</button>
+        <button onClick={() => update(overview ? {...empty, year:""} : empty)}>Clear all</button>
       </div>
     ) : null;
-  const opts = spendingOptions(rows, f);
-  const index = opts.month.indexOf(f.month);
-  const older = opts.month[index + 1],
-    newer = opts.month[index - 1];
   return (
     <div className="gc-tools">
-      <div className="range-jump">
-        <button
-          disabled={!older}
-          title={older ? monthLabel(older) : "No earlier month"}
-          aria-label={index < 0 ? "Latest month" : "Previous month"}
-          onClick={() => update({ ...f, month: older })}
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <Choice
-          label="Period"
-          compact
-          value={f.month}
-          change={(month) => update({ ...f, month })}
-          options={[["", "All time"], ...opts.month.map((m) => [m, monthLabel(m)])]}
-        />
-        <button
-          disabled={index < 0}
-          title={newer ? monthLabel(newer) : "All time"}
-          aria-label={newer ? "Next month" : "All time"}
-          onClick={() => update({ ...f, month: newer || "" })}
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-      <button className="gc-chip" onClick={open}>
+      <ReportPeriod rows={rows} filters={f} update={update}/>
+      <button className="gc-chip" aria-label="Filters" onClick={open}>
         <SlidersHorizontal size={16} />
-        Filters {active.length || ""}
+        <span className="filter-label">Filters</span>{active.length || ""}
       </button>
     </div>
   );
@@ -252,12 +232,17 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
   const [compact, density] = useSetting("compact", false);
-  const [latestMonth, saveLatestMonth, failed] = useSetting("latestMonth", false);
+  const [legacyMonth] = useSetting("latestMonth", false);
+  const [preference, savePeriod, failed] = useSetting("defaultPeriod", legacyMonth ? "month" : "year");
   const [view, setView] = useState(
     () => route() || (remember && names.includes(visited[0]) ? visited[0] : "Overview"),
   );
   const [panel, show] = useState("");
-  const [overrides, set] = useState(null);
+  const [pagesState, savePage] = useState({});
+  function rememberPage(name, next) {
+    savePage(prev=>({...prev,[name]:next}));
+  }
+  const set = next => rememberPage(view,next);
   const [palette, changePalette] = useSetting("palette","Forest");
   const [recent, setRecent] = useState([]);
   const [cardTarget, selectCard] = useState({id:0});
@@ -277,25 +262,31 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
     pull = useRef(null),
     pending = useRef(false);
   const months = [...new Set(rows.map(monthOf))];
-  const defaultMonth = latestMonth ? months[0] || "" : "";
-  const filters = overrides || { ...empty, month: defaultMonth };
+  const preferred = defaultPeriod(months, preference);
+  const defaults = {...empty,...asFilters(preferred)};
+  const filters = ["Overview","Analytics","Advanced reports","Compare"].includes(view)
+    ? pagesState[view] || (view==="Compare" ? empty : defaults) : empty;
+  const analytics = pagesState.Analytics || defaults;
   const matching = subset(rows, filters);
-  const items = matching.filter((r) => !filters.month || monthOf(r) === filters.month);
+  const items = periodRows(matching, filters);
   const latest = rows[0]?.date;
   function updateFilters(next) {
     if (Object.values(filters).some(Boolean) && !Object.values(next).some(Boolean)) {
-      setUndo(filters);
+      setUndo({view,filters});
       notify("Filters cleared");
     } else setUndo(null);
+    if (view==="Analytics" && (next.month!==filters.month || next.year!==filters.year)) rememberPage("range",null);
     set(next);
   }
   function go(name, params) {
+    if (name==="Year recap" && params?.year) rememberPage("Year recap",params.year);
     if (name==="Compare" && params?.ranges) {
-      rememberComparison({anchor:params.anchor,mode:"custom",metric:"spend",field:"category",ranges:params.ranges});
-      set({...empty,month:params.anchor});
+      rememberComparison({anchor:params.anchor,mode:"custom",metric:params.metric || "spend",field:"category",ranges:params.ranges});
+      rememberPage("Compare",{...empty,...Object.fromEntries(keys.map(k=>[k,params.filters?.[k] || ""])),month:params.anchor});
     }
     if ((name==="Cards" && params?.source) || (name==="Insights" && params?.merchant)) {
       if (name==="Cards") selectCard(prev=>({id:prev.id+1,source:params.source}));
+      if (name==="Insights") rememberPage("Insights",{...pagesState.Insights,tab:"Merchants",merchant:params.merchant,Merchants:""});
       setTarget({params});
       rememberItem(name,params,params.source||params.merchant);
       scroll.current[name]=0;
@@ -379,11 +370,13 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
     onRefresh,
     savedAt,
     loading,
-    latestMonth,
+    preference,
+    validationPeriod:pagesState.Validation,
+    selectValidation:v=>rememberPage("Validation",v),
     failed: settings.failed || failed,
-    changeLatestMonth: (v) => {
-      saveLatestMonth(v);
-      set(null);
+    changePeriod: (v) => {
+      savePeriod(v);
+      savePage(prev=>({...prev,Overview:null,Analytics:null,Cards:null,"Advanced reports":null,Insights:null,range:null}));
     },
   };
   const close = () => show("");
@@ -534,7 +527,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                 {savedAt && <p>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</p>}
               </Sheet>
             )}
-            {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{updateFilters(v);go("Overview");window.scrollTo(0,0)}} />}
+            {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{rememberPage("Overview",{...v,year:""});go("Overview");window.scrollTo(0,0)}} />}
             {panel === "filters" && <FilterPanel comparing={view === "Compare"} rows={rows} filters={filters} update={updateFilters} close={close} />}
             {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
             {panel==="quick" && <Sheet title="Quick actions" close={close}>
@@ -560,7 +553,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                   <span>{changes.count || changes.unreliable ? changes.added.length+" new · "+changes.edited.length+" updated · "+changes.removed.length+" removed" : "No changes"}</span>
                   <button onClick={()=>{notify("");show("changes")}}>Details</button>
                 </>:toast}
-                {undo && toast==="Filters cleared" && <button onClick={()=>{set(undo);setUndo(null);notify("")}}>Undo</button>}
+                {undo?.view===view && toast==="Filters cleared" && <button onClick={()=>{set(undo.filters);setUndo(null);notify("")}}>Undo</button>}
               </div>
             )}
             {(error || offline) && (
@@ -584,7 +577,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                     update={updateFilters}
                   />
                 )}
-                {view==="Calendar" && <Calendar {...{rows,cardDetails,go}} initial={filters.month}/>}
+                {view==="Calendar" && <Calendar {...{rows,cardDetails,go}} initial={pagesState.Calendar} remember={v=>rememberPage("Calendar",v)}/>}
                 {["Simulator","Card assistant"].includes(view) && <Planner {...{rows,cardDetails,months,go}} assistant={view==="Card assistant"}/>}
                 {view === "More" && (
                   <div className="gc-box gc-more">
@@ -594,7 +587,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                 {view === "Transactions" && (
                   <Transactions
                     rows={rows}
-                    defaultMonth={defaultMonth}
+                    defaultMonth=""
                     key={drill.id}
                     preset={activity || drill.params}
                     rememberActivity={rememberActivity}
@@ -603,22 +596,27 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                   />
                 )}
                 <ReportView active={view==="Cards"}>
-                  <Cards key={cardTarget.id} initialSource={cardTarget.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={defaultMonth} go={go} />
+                  <Cards key={cardTarget.id} initialSource={cardTarget.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={pagesState.Cards ?? preferred} onPeriod={v=>rememberPage("Cards",v)} go={go} />
                 </ReportView>
                 {view === "Compare" && (latest
                   ? <Compare comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
                       first={rows.at(-1).date} go={go} edit={()=>show("filters")}/>
                   : <p>No expenses yet.</p>)}
-                {view === "Analytics" && tools}
+                {view === "Analytics" && <div className="gc-tools">
+                  {pagesState.range?.mode
+                    ? <button className="gc-chip" onClick={()=>rememberPage("range",null)}>Choose year or month</button>
+                    : <ReportPeriod rows={rows} filters={filters} update={updateFilters}/>}
+                  <button className="gc-chip" onClick={()=>show("filters")}><SlidersHorizontal size={16}/>Filters</button>
+                </div>}
                 <ReportView active={view==="Analytics"}>
                   {latest ? (
                     <Analytics
-                      rows={matching}
-                      months={months}
-                      period={filters.month}
-                      chooseMonth={(month) => set({ ...filters, month })}
-                      filters={keys.map((k) => filters[k]).filter(Boolean)}
-                      clear={() => updateFilters(empty)}
+                      rows={subset(rows,analytics)}
+                      period={analytics.month || analytics.year}
+                      range={pagesState.range}
+                      setRange={v=>rememberPage("range",v)}
+                      filters={keys.map((k) => analytics[k]).filter(Boolean)}
+                      clear={() => rememberPage("Analytics",{...empty,...asFilters(analytics.month || analytics.year)})}
                       first={rows.at(-1).date}
                       last={latest}
                       modern
@@ -627,12 +625,12 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                     <p>No expenses yet.</p>
                   )}
                 </ReportView>
-                {view === "Insights" && <Insights priorityMonth={drill.params?.priority ? drill.params.period : ""} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
+                {view === "Insights" && <Insights periods={pagesState.Insights} rememberPeriods={v=>rememberPage("Insights",v)} preferred={preferred} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
                 {view === "Recurring" &&
                   (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}
                 {view === "Year recap" &&
                   (latest ? (
-                    <Recap rows={rows} initialYear={filters.month.slice(0, 4)} />
+                    <Recap rows={rows} initialYear={pagesState["Year recap"]} rememberYear={v=>rememberPage("Year recap",v)} />
                   ) : (
                     <p>No expenses yet.</p>
                   ))}

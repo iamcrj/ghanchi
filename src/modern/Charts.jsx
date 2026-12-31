@@ -355,7 +355,7 @@ function Trend({ series, rows, asOf, go }) {
           </div>
         </>
       )}
-      <button className="gc-link" onClick={() => go("Year recap")}>
+      <button className="gc-link" onClick={() => go("Year recap",{year:end.slice(0,4)})}>
         Year recap <ArrowUpRight size={15} />
       </button>
     </ChartPanel>

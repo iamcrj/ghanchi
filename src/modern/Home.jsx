@@ -1,3 +1,4 @@
+import { yearWindow, comparableRows } from "../periods";
 import MerchantLink from "./MerchantLink";
 import { BackAmount, ReturnBreakdown, CashbackSummary } from "../TransactionReturns";
 import RowSummary from "./RowActions";
@@ -25,7 +26,7 @@ import { BreakdownCard } from "../BreakdownCard";
 import { Sheet, Choice } from "./Controls";
 import walletArt from "./wallet-art.svg";
 import Charts from "./Charts";
-import { pace, monthsBack, recent, ledgerFilters, categoryChanges } from "./data";
+import { pace, monthsBack, recent, ledgerFilters, categoryChanges, recapMonth } from "./data";
 
 const sections = ["Monthly recap", "Charts", "Breakdowns", "Transactions"];
 const metrics = { cashNet: "Net spend", spend: "Gross spend", cashback: "Cashback", refunds: "Refunds" };
@@ -158,15 +159,19 @@ export default function Home({ rows, items, matching, filters, custom, close, go
   const { format, percent, hidden } = useMoney();
   const totals = summarize(items),
     key = p.metric,
-    month = filters.month || rows[0]?.date.slice(0, 7);
+    month = filters.month || (filters.year ? items[0] : rows[0])?.date.slice(0, 7);
+  const recap = recapMonth(filters.month || items[0]?.date.slice(0, 7), rows[0]?.date);
   const series = monthsBack(matching, month),
     trend = pace(matching, month, rows[0]?.date, key);
-  const filtered = Object.values(filters).some(Boolean);
+  const yoy = yearWindow(filters.month || filters.year, rows.at(-1)?.date, rows[0]?.date);
+  const prior = yoy && summarize(comparableRows(matching,yoy.previousStart,yoy.previousEnd));
+  const current = yoy && summarize(comparableRows(matching,yoy.start,yoy.end));
+  const filtered = Object.keys(filters).some(k => k !== "year" && filters[k]);
   const sources = breakdown(items, "payment");
   const drill = (extra) => go("Transactions", ledgerFilters(filters, extra));
   const open = (k) =>
     drill({
-      start: !filtered ? rows.at(-1)?.date : "",
+      start: !filtered && !filters.year ? rows.at(-1)?.date : "",
       status: k === "cashback" ? "earned" : k === "refunds" ? "refunds" : "all",
     });
   const groups = [
@@ -192,7 +197,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
     : [];
   const detailTotal = summarize(detailRows);
   const blocks = {
-    "Monthly recap": <MonthlyStory key={month} rows={matching} month={filters.month || matching[0]?.date.slice(0,7)} {...{go,drill}}/>,
+    "Monthly recap": <MonthlyStory key={recap} rows={matching} month={recap} {...{go,drill}}/>,
     Charts: <Charts {...{ items, matching, series, go, drill, inspect }} asOf={rows[0]?.date} />,
     Breakdowns: (
       <section className="explorer gc-box">
@@ -229,8 +234,8 @@ export default function Home({ rows, items, matching, filters, custom, close, go
     Transactions: (
       <Activity go={go}
         key={JSON.stringify(filters)}
-        rows={filtered ? items : recent(items, rows[0]?.date)}
-        filtered={filtered}
+        rows={filtered ? items : recent(items, items[0]?.date)}
+        filtered={filtered || !!filters.year}
         open={() => drill({})}
       />
     ),
@@ -281,6 +286,11 @@ export default function Home({ rows, items, matching, filters, custom, close, go
                     : ""}{" "}
                   <ChevronRight size={14} />
                 </button>
+                {!hidden && prior?.[key]>0 && current.count>0 && <button className="vista-change"
+                  onClick={()=>go("Compare",{anchor:month,metric:key,filters,ranges:[[yoy.start,yoy.end],[yoy.previousStart,yoy.previousEnd]]})}>
+                  <b>{current[key] < prior[key] ? "↓" : current[key] > prior[key] ? "↑" : ""} {percent(Math.abs(current[key]-prior[key]),prior[key])}</b>
+                  vs same period last year <ChevronRight size={14}/>
+                </button>}
                 {!hidden && trend?.ratio != null && (
                   <button
                     title="See what changed"
@@ -330,7 +340,7 @@ export default function Home({ rows, items, matching, filters, custom, close, go
               ) : (
                 <div className="detail-sheet">
                   <small>
-                    {filters.month ? monthLabel(filters.month) : "All time"} · {detailTotal.count}{" "}
+                    {filters.month ? monthLabel(filters.month) : filters.year || "All time"} · {detailTotal.count}{" "}
                     transactions
                   </small>
                   <h2>{format(detailTotal.cashNet)} net</h2>

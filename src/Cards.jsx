@@ -4,9 +4,10 @@ import { CardRewards, CardViews, Statements, PaymentTypes } from "./modern/CardR
 import {SelectField} from "./modern/Controls"
 import {Wallet} from "./modern/Extras"
 import { Activity, useState } from "react";
-import { monthOf, summarize } from "./analytics.js";
+import { summarize } from "./analytics.js";
 import { cardSuggestions, categoryRates, rankSources, rateOf, mostUsedCard } from "./cardStats.js";
-import { monthLabel } from "./reports.js";
+import PeriodPicker from "./modern/PeriodPicker";
+import { periodLabel } from "./periods";
 import { useMoney } from "./preferences.js";
 import TransactionIcon from "./TransactionIcon.jsx";
 import "./Cards.css";
@@ -87,13 +88,13 @@ function Suggestions({ rows }) {
   const suggestions = cardSuggestions(rows, Number(minimum));
   return <Panel icon="reward" title="Which card to use">
     <div className="cc-guide-header">
-      <p>Known merchant bonuses are excluded. Cards without a listed rate use total recorded cashback.</p>
+      <p>Based on all recorded purchases. Known merchant bonuses are excluded. Cards without a listed rate use total recorded cashback.</p>
       <div>
         <div className="cc-meta">Purchases per card</div>
         <Segments label="Purchases per card" options={{1:"Any",3:"3+",5:"5+",10:"10+"}} value={minimum} change={setMinimum} />
       </div>
     </div>
-    {!suggestions.length && <p>No matches. Each spending type needs at least two qualifying cards and some cashback. Try a lower minimum or a longer period.</p>}
+    {!suggestions.length && <p>No matches. Each spending type needs at least two qualifying cards and some cashback. Try a lower minimum.</p>}
     <div className="cc-guide">
       <MoreRows key={minimum} items={suggestions} size={4} render={({name, leaders, compared}) =>
         <div className="cc-pick" key={name}>
@@ -163,7 +164,7 @@ function BestRates({ rows }) {
 
 const metrics = {spend:"Gross spend",count:"Transactions",cashback:"Cashback",rate:"Total cashback rate",cashNet:"Net spend"};
 
-export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initialSource, rememberSource }) {
+export function Cards({ rows, months, defaultMonth = "", onPeriod, go, cardDetails, initialSource, rememberSource }) {
   const [view, setView] = useState("Wallet");
   const cards = cardDirectory(cardDetails);
   const hasCycles = [...cards.values()].some(card => card.day);
@@ -173,9 +174,9 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   const [selected, selectSource] = useState(initialSource || "");
   function setSelected(source) {selectSource(source);rememberSource?.(source)}
   const [order, setOrder] = useState("spend");
-  const month = period === "" || months.includes(period) ? period : defaultMonth;
-  const entries = rows.filter(r => !month || monthOf(r) === month);
-  const periods = {"":"All time",...Object.fromEntries(months.map(m => [m,monthLabel(m)]))};
+  const month = period ?? defaultMonth;
+  const entries = rows.filter(r=>r.date.startsWith(month));
+  const picker = <PeriodPicker value={month} months={months} change={onPeriod || setPeriod}/>;
   const enabled = go && cards.size > 0;
   const activeView = !enabled || (view === "Statements" && !hasCycles) ? "Wallet" : view;
   const views = enabled && <CardViews view={activeView} change={setView} hasCycles={hasCycles}/>;
@@ -197,12 +198,12 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
   return <div className="cc">
     {views}
     {activeView === "Statements" && <Statements {...{rows,cards,go,today,offset,setOffset}}/>}
-    {activeView === "By type" && <PaymentTypes {...{entries,cards,month,periods,go}} change={setPeriod}/>}
+    {activeView === "By type" && <PaymentTypes {...{entries,cards,month,go,picker}}/>}
     <Activity mode={activeView==="Wallet"?"visible":"hidden"}>
     {enabled && <button className="ds-action" onClick={()=>go("Card assistant")}>Which card should I use? <Glyph name="cards"/></button>}
     <div className="cc-controls">
       <Picker label="Payment source" value={current.name} change={setSelected} options={Object.fromEntries(wallet.map(g => [g.name,sourceName(g.name)]))} />
-      <Picker label="Period" value={month} change={setPeriod} options={periods} />
+      {picker}
     </div>
     <div className="cc-grid">
       <div className="cc-stack">
@@ -223,8 +224,8 @@ export function Cards({ rows, months, defaultMonth = "", go, cardDetails, initia
       </div>
       <Performance rows={active} card={detail}/>
     </div>
-    <div className="cc-divider">All payment sources <span>{month ? monthLabel(month) : "All time"}</span></div>
-    <Suggestions rows={entries} />
+    <div className="cc-divider">All payment sources <span>{periodLabel(month)}</span></div>
+    <Suggestions rows={rows} />
     <div className="cc-grid">
       <BestRates key={month} rows={entries} />
       <Panel icon="cards" title="Source rankings">

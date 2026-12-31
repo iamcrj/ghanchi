@@ -1,4 +1,4 @@
-import { dayOf, monthOf, transaction, summarize, breakdown } from "../analytics.js";
+import { dayOf, monthOf, spendingOptions, transaction, summarize, breakdown } from "../analytics.js";
 import { shiftMonth, daysIn } from "../reports.js";
 import { dimensions, labelOf } from "../explorer.js";
 
@@ -7,11 +7,42 @@ export const keys = Object.keys(dimensions);
 export function subset(rows, filters) {
   return rows.filter((r) => keys.every((k) => !filters[k] || (r[k] || "Unspecified") === filters[k]));
 }
+export function overviewFilters(rows, filters) {
+  return { ...filters, year: filters.month.slice(0, 4) || (filters.year ?? rows[0]?.date.slice(0, 4) ?? "") };
+}
+
+// An older selection already represents a completed month.
+export function recapMonth(month, latestDate) {
+  return month && month === latestDate?.slice(0, 7) ? shiftMonth(month, -1) : month;
+}
+
+export function periodRows(rows, filters) {
+  const prefix = filters.month || filters.year;
+  return prefix ? rows.filter(row => row.date.startsWith(prefix)) : rows;
+}
+
+export function filterOptions(rows, filters) {
+  if (filters.year === undefined) return spendingOptions(rows, filters);
+  const years = [...new Set(subset(rows, filters).map(row => row.date.slice(0, 4)))];
+  const scoped = periodRows(rows, {year: filters.year});
+  return {...spendingOptions(scoped, filters), year: years};
+}
+
+export function changeFilter(filters, key, value) {
+  if (key === "year") return {...filters, year: value, month: ""};
+  if (key === "month" && value && filters.year !== undefined)
+    return {...filters, year: value.slice(0, 4), month: value};
+  return {...filters, [key]: value};
+}
+
 export function ledgerFilters(filters, extra = {}) {
   return {
     period: filters.month,
     ...Object.fromEntries(keys.map((k) => [k, filters[k] ? [labelOf(filters, k)] : []])),
     ...extra,
+    ...(filters.year && !filters.month && !extra.period
+      ? {start: extra.start || filters.year + "-01-01", end: extra.end || filters.year + "-12-31"}
+      : {}),
   };
 }
 export function recent(rows, latest) {

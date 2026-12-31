@@ -1,3 +1,5 @@
+import PeriodPicker from "./modern/PeriodPicker";
+import {periodLabel, quickPeriod} from "./periods";
 import { createContext, useContext } from "react";
 import { CheckCircle2, Circle, ListChecks } from "lucide-react";
 import Selection from "./modern/Selection";
@@ -5,7 +7,7 @@ import MerchantLink from "./modern/MerchantLink";
 import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
 import RowSummary from "./modern/RowActions";
 import {SelectField} from "./modern/Controls"
-import {Swipe} from "./modern/Controls"
+import {Choice, Swipe} from "./modern/Controls"
 import {recent} from "./modern/data"
 import { useEffect, useRef, useState } from "react";
 import { monthOf, summarize, transaction } from "./analytics.js";
@@ -53,7 +55,7 @@ function Multi({label,values,options,change}) {
   </details>;
 }
 
-function Filters({filters:f,apply,rows,defaultMonth,modern}) {
+function Filters({filters:f,apply,rows,defaultMonth,modern,subscriptions,limited}) {
   const [open,setOpen] = useState(false);
   const panel = useRef(null);
   const [previous,undo] = useState(null);
@@ -72,6 +74,8 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
   const months = [...new Set(rows.map(monthOf))];
   const rules = parseQuery(f.query,rows[0]?.date);
   const period = rules.period ?? f.period ?? defaultMonth;
+  const selectDates = range => update({...range,explicit:true,query:f.query.replace(/\b(last|this|current) month\b/gi,"")});
+  const fullYear = f.start.endsWith("-01-01") && f.end===f.start.slice(0,4)+"-12-31";
   const chips = Object.keys(dimensions).flatMap(k=>f[k].map(value=>
     <button key={k+value} onClick={()=>update({[k]:f[k].filter(x=>x!==value)})}>{value} ×</button>));
   return <div className="tx-panel" ref={panel}>
@@ -82,9 +86,23 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
       <button onClick={()=>{undo(f);apply({...initial,period:""})}}>Reset</button>
       {previous && <button onClick={()=>{apply(previous);undo(null)}}>Undo reset</button>}
     </div>
+    {(!modern||open)&&!subscriptions&&rows.length>0&&<>
+      <div className="gp-tx">
+        <Choice label="Date range" value={limited ? "30" : f.quick || (f.start || f.end ? fullYear ? "pick" : "custom" : period ? "pick" : "all")}
+          options={[["30","Last 30 days"],["month","This month"],["previous","Last month"],["year","This year"],["prior","Last year"],["all","All time"],["pick","Year and month"],["custom","Custom dates"]]}
+          change={quick=>selectDates({...quickPeriod(quick,rows[0].date),quick})}/>
+        <PeriodPicker value={period || (fullYear ? f.start.slice(0,4) : "")} months={months}
+          placeholder={limited || (!fullYear && (f.start || f.end || f.quick==="custom" || f.quick==="pick")) ? "Year" : ""}
+          change={v=>selectDates({period:v,start:"",end:"",quick:v?"pick":"all"})}/>
+      </div>
+      <p className="gp-note">Based on data through <time>{rows[0].date}</time></p>
+    </>}
+    {open && !subscriptions && (f.quick==="custom" || (!fullYear && (f.start || f.end))) && <div className="tx-controls">
+      {Object.entries({start:"From",end:"To"}).map(([key,label])=>
+        <label className="tx-field" key={key}>{label}<input type="date" value={f[key]}
+          onChange={e=>selectDates({period:"",quick:"custom",[key]:e.target.value})}/></label>)}
+    </div>}
     {(!modern||open)&&<div className="tx-controls">
-      <Pick label="Period" options={{"":"All time",...Object.fromEntries(months.map(m=>[m,monthLabel(m)])),...(rules.period ? {[rules.period]:monthLabel(rules.period)}:{})}}
-        value={period} change={v=>update({period:v,start:"",end:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}/>
       <Pick label="Payment filter" options={statusOptions} value={rules.status || f.status}
         change={v=>update({status:v,query:f.query.replace(/\b(?:with )?(no cashback|zero cashback|cashback only|with cashback|refunds?|refunded)\b/gi,"")})}/>
       <Pick label="Sort by" options={{new:"Newest first",old:"Oldest first",spend:"Highest amount",low:"Lowest amount",cashback:"Cashback",rate:"Cashback rate",net:"Net spend"}} value={f.sort} change={sort=>update({sort})}/>
@@ -92,23 +110,20 @@ function Filters({filters:f,apply,rows,defaultMonth,modern}) {
     </div>}
     {open && <div className="tx-advanced">
       <div className="tx-controls">
-        {Object.entries({start:"From",end:"To",min:"Minimum ₹",max:"Maximum ₹"}).map(([key,label])=>{
-          const isDate = key==="start" || key==="end";
-          return <label className="tx-field" key={key}>{label}
-            <input type={isDate ? "date":"number"} min={isDate ? undefined : "0"} step={isDate ? 1 : "0.01"}
-              value={f[key]} onChange={e=>update({[key]:e.target.value,...(isDate ? {period:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")}:{})})}/>
-          </label>;
-        })}
+        {Object.entries({min:"Minimum ₹",max:"Maximum ₹"}).map(([key,label])=>
+          <label className="tx-field" key={key}>{label}
+            <input type="number" min="0" step="0.01" value={f[key]} onChange={e=>update({[key]:e.target.value})}/>
+          </label>)}
       </div>
       <div className="tx-controls">{Object.entries(dimensions).map(([k,label])=>
         <Multi key={k} label={label} values={f[k]} options={[...new Set(rows.map(r=>labelOf(r,k)))].sort()} change={values=>update({[k]:values})}/>)}</div>
     </div>}
     <div className="tx-chips">
       {f.priority && <button onClick={()=>update({priority:""})}>{f.priority} ×</button>}
-      {modern&&!open&&period&&<button onClick={()=>update({period:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}>{monthLabel(period)} ×</button>}
+      {modern&&!open&&!subscriptions&&period&&<button onClick={()=>update({period:"",quick:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}>{periodLabel(period)} ×</button>}
       {modern&&!open&&f.status!=="all"&&<button onClick={()=>update({status:"all"})}>{statusOptions[f.status]} ×</button>}
       {chips}
-      {["start","end","min","max"].filter(k=>f[k]).map(k=><button key={k} onClick={()=>update({[k]:""})}>
+      {(subscriptions?["min","max"]:["start","end","min","max"]).filter(k=>f[k]).map(k=><button key={k} onClick={()=>update({[k]:"",quick:""})}>
         {{start:"From",end:"To",min:"Min ₹",max:"Max ₹"}[k]} {f[k]} ×</button>)}
     </div>
   </div>;
@@ -174,6 +189,10 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
 
 function Drill({title,note,value,entries,status}) {
   const [open,setOpen] = useState(false);
+  const [year,selectYear]=useState("");
+  const years=[...new Set(entries.map(r=>r.date.slice(0,4)))];
+  const selected=entries.filter(r=>r.date.startsWith(year));
+  const {format}=useMoney();
   return <details className="tx-drill" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>
       <span>
@@ -182,12 +201,17 @@ function Drill({title,note,value,entries,status}) {
       </span>
       <b>{value}</b><Icon name="Down"/>
     </summary>
-    {open && <Ledger rows={entries}/>}
+    {open && status && years.length>1 && <div className="gc-line">
+      <Choice compact label="Payment history" value={year} change={selectYear} options={[["","All time"],...years.map(y=>[y,y])]}/>
+      <small>{count(selected.length)} · {format(summarize(selected).spend)}</small>
+    </div>}
+    {open && <Ledger key={year} rows={selected}/>}
   </details>;
 }
 
 function Insights({mode,entries,rows}) {
   const {format,percent} = useMoney();
+  const [status,filterStatus]=useState("");
   const latest = rows[0].date;
   const months = timeline(entries,latest);
   if (mode==="Alerts") {
@@ -242,9 +266,16 @@ function Insights({mode,entries,rows}) {
   const service = r => r.merchant || r.description;
   const history = rows.filter(isSubscription);
   const groups = grouped(entries.filter(isSubscription).map(row=>({...row,service:service(row)})),"service");
+  const services=groups.map(g=>{
+    const charges=history.filter(r=>service(r)===g.name).sort((a,b)=>b.date.localeCompare(a.date));
+    return {g,bill:subscriptionStatus(charges,latest),increased:charges[0]?.amount>charges[1]?.amount};
+  });
+  const shown=services.filter(item=>!status || (status==="increase" ? item.increased : item.bill.status===status));
   return <>
-    {groups.map(g=>{
-      const bill = subscriptionStatus(history.filter(r=>service(r)===g.name), latest);
+    <p>Subscription status uses the full payment history.</p>
+    <Choice label="Subscription status" value={status} change={filterStatus}
+      options={[["","All subscriptions"],["Active","Active"],["Not active","Not active"],["Possible gap","Possible gap"],["increase","Payment increased"],["Irregular","Irregular"],["Limited history","Limited history"]]}/>
+    {shown.map(({g,bill})=>{
       return <Drill key={g.name} title={g.name} status={bill.status}
         note={`Last paid ${bill.last ?? "—"} · Expected ${bill.due ?? "—"}`}
         entries={g.entries} value={format(g.spend)}/>;
@@ -254,7 +285,7 @@ function Insights({mode,entries,rows}) {
       <p>Three monthly charges around the same day establish a pattern. Active means the next expected date has not passed. One missed date suggests a possible gap. Two or more suggest the subscription is no longer active.</p>
       <p>Limited history means fewer than three paid months. Irregular means no recent monthly pattern was found. Only your provider can confirm cancellation.</p>
     </details>
-    {!groups.length && <p>No subscription charges found in these results.</p>}
+    {!shown.length && <p>No subscription charges found in these results.</p>}
   </>;
 }
 
@@ -285,15 +316,17 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
     });
   }
   const {format,percent} = useMoney();
-  const entries = matchingTransactions(rows,filters,defaultMonth);
-  const periodError = filters.start && filters.end && filters.start>filters.end;
+  const subscriptions = mode==="Subscriptions";
+  const activeFilters = subscriptions ? {...filters,period:"",start:"",end:""} : filters;
+  const entries = matchingTransactions(rows,activeFilters,defaultMonth);
+  const periodError = !subscriptions && filters.start && filters.end && filters.start>filters.end;
   const invalid = periodError || Number(filters.min)<0 || Number(filters.max)<0 || (filters.max!=="" && Number(filters.min)>Number(filters.max));
-  const limited=modern&&mode==="Activity"&&!filters.priority&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
+  const limited=modern&&!filters.explicit&&mode==="Activity"&&!filters.priority&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
   const visible=limited?recent(entries,rows[0]?.date):entries
   const groups = grouped(visible,filters.group);
   const total=summarize(visible)
   return <div className="tx">
-    <Filters filters={filters} apply={apply} rows={rows} defaultMonth={defaultMonth} modern={modern}/>
+    <Filters limited={limited} subscriptions={subscriptions} filters={filters} apply={apply} rows={rows} defaultMonth={defaultMonth} modern={modern}/>
     {modern&&<button className="gc-line" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{limited?"Latest 30 days · ":""}{count(total.count)}<b>Net {format(total.cashNet)} {expanded?"−":"+"}</b></button>}
     {(!modern||expanded)&&<div className="tx-totals">
       {[["Gross spend",total.spend,count(total.count)],["Net spend",total.cashNet,"After rewards and refunds"],

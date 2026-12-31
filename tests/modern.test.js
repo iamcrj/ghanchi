@@ -5,6 +5,11 @@ import {
   pace,
   monthsBack,
   ledgerFilters,
+  recapMonth,
+  overviewFilters,
+  periodRows,
+  changeFilter,
+  filterOptions,
   empty,
   recent,
   subset,
@@ -61,4 +66,50 @@ test("category changes reconcile to the selected totals through the shared cutof
     );
     if (metric === "cashNet") assert.deepEqual(drivers[0], { name: "Travel", delta: -1500 });
   }
+});
+
+const history = [{...rows[0], date:"2027-01-01"}, ...rows, {...rows[1], date:"2025-12-31"}];
+
+test("Overview follows the newest recorded year and respects the latest-month preference", () => {
+  const filters = overviewFilters(history, empty);
+  assert.equal(filters.year, "2027");
+  assert.deepEqual(periodRows(history, filters), history.slice(0,1));
+  assert.equal(overviewFilters([], empty).year, "");
+  assert.equal(overviewFilters(rows, empty).year, "2026");
+  assert.equal(overviewFilters(history, {...empty, month:"2027-01"}).month, "2027-01");
+});
+
+test("changing Overview year clears the month and links the available filter options", () => {
+  const january = overviewFilters(history, {...empty, month:"2027-01"});
+  assert.deepEqual(filterOptions(history, january).year, ["2027","2026","2025"]);
+  const previous = changeFilter(january, "year", "2026");
+  assert.equal(previous.month, "");
+  assert.deepEqual(filterOptions(history, previous).month, ["2026-03","2026-02"]);
+  assert.deepEqual(filterOptions(history, {...previous, merchant:"Cafe"}).year, ["2026","2025"]);
+  const all = changeFilter(january, "year", "");
+  assert.deepEqual(periodRows(history, overviewFilters(history, all)), history);
+  assert.equal(changeFilter(all, "month", "2025-12").year, "2025");
+});
+
+test("Overview totals and Activity drill-downs cover exactly the same year or month", () => {
+  const year = {...empty, year:"2026"};
+  for (const f of [year, {...year, month:"2026-02"}, {...year, category:"Shopping"}]) {
+    const actual = matchingTransactions(history, {...initial,...ledgerFilters(f,{start:""})});
+    assert.deepEqual(actual, periodRows(subset(history,f), f));
+  }
+  const prior = ledgerFilters({...year, year:"2027"}, {period:"2026-03"});
+  assert.equal(prior.start, undefined);
+  assert.equal(prior.period,"2026-03");
+});
+
+test("Overview recaps the previous calendar month and drills across the year boundary", () => {
+  const latest = "2027-01-10";
+  const period = recapMonth("2027-01", latest);
+  assert.equal(period, "2026-12");
+  assert.equal(recapMonth("2027-02", "2027-02-01"), "2027-01");
+  assert.equal(recapMonth("2026-12", latest), "2026-12");
+  assert.equal(recapMonth(undefined, undefined), undefined);
+  const filters = ledgerFilters({...empty, year:"2027", merchant:"Cafe"}, {period});
+  const december = {...rows[1], date:"2026-12-31"};
+  assert.deepEqual(matchingTransactions([{...december,date:latest}, december], filters), [december]);
 });

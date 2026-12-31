@@ -1,3 +1,4 @@
+import { Choice } from "./modern/Controls";
 import { useEffect, useState } from "react";
 import { cacheStatus, clearExpenseCache } from "./expenses.js";
 import "./Settings.css";
@@ -102,7 +103,7 @@ function Install({ install, setInstall }) {
   </Group>;
 }
 
-export default function Settings({ onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, latestMonth, changeLatestMonth, failed, install, setInstall, ...data }) {
+export default function Settings({ onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, preference, changePeriod, validationPeriod, selectValidation, failed, install, setInstall, ...data }) {
   const [checks, setChecks] = useState(false);
   return <div className="prefs">
     <div className="pref-heading"><h2>Settings</h2>
@@ -112,7 +113,7 @@ export default function Settings({ onSignOut, layout, dark, saveDark, hidden, sa
       </div>
       {!checks && <p>{failed ? "Changes apply to this session only. Browser storage is unavailable." : "Preferences apply to this browser."}</p>}
     </div>
-    {checks ? <DataChecks rows={data.rows} latestMonth={latestMonth} /> : <>
+    {checks ? <DataChecks rows={data.rows} period={validationPeriod} onPeriod={selectValidation} /> : <>
     <Group icon="sun" title="Appearance">
       <div className="pref-themes" role="group" aria-label="Theme">
         {[[false,"Light","sun"],[true,"Dark","moon"],["system","System","system"]].map(([value,label,icon]) =>
@@ -131,8 +132,9 @@ export default function Settings({ onSignOut, layout, dark, saveDark, hidden, sa
         <Switch label="Remember last page" value={layout.remember} save={layout.toggle}
           description="Start on the last page you visited in this browser." />
       </>}
-      <Switch label="Always show current month" value={latestMonth} save={changeLatestMonth}
-        description="Start Overview, Analytics, Cards and Pivot on the latest month with expenses. You can still change the period." />
+      <Choice label="Default viewing period" value={preference} change={changePeriod}
+        options={[["year","Latest year"],["month","Latest month"],["previous","Previous month"],["all","All time"]]}/>
+      <p>Applies to Overview, Cards, Analytics, Priorities and Advanced reports. Dates follow your latest transaction.</p>
     </Group>
     <Group icon="shield" title="Privacy">
       <Switch label="Hide amounts" description="Mask amounts and rates on screen." value={hidden} save={saveHidden} />

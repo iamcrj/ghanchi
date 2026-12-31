@@ -1,7 +1,8 @@
+import PeriodPicker from "./PeriodPicker";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, History, ArrowUpRight, Trophy, Store, CreditCard, Flag } from "lucide-react";
 import { useMoney } from "../preferences";
-import { monthLabel, shiftMonth } from "../reports";
+import { shiftMonth } from "../reports";
 import { cardDirectory } from "../cardDetails";
 import { monthGrid, timeline, indiaDate } from "./discovery";
 import { Choice, Sheet, Swipe } from "./Controls";
@@ -32,8 +33,9 @@ function HistoryList({rows,go}) {
   </section>;
 }
 
-export function MonthMap({rows,first,last,initial,cards,go,merchant}) {
-  const [month,set]=useState(initial);
+export function MonthMap({rows,first,last,initial,cards,go,merchant,remember}) {
+  const [month,choose]=useState(initial);
+  function set(value){choose(value);remember?.(value)}
   const [selected,select]=useState("");
   const [metric,measure]=useState("spend");
   const {format,hidden}=useMoney();
@@ -41,7 +43,7 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant}) {
   const max=Math.max(1,...grid.days.map(d=>Math.abs(d[metric]||0)));
   const start=first.slice(0,7), end=merchant?last.slice(0,7):[last.slice(0,7),shiftMonth(indiaDate().slice(0,7),1)].sort().at(-1);
   const months=[];
-  for(let m=end;m>=start;m=shiftMonth(m,-1)) months.push([m,monthLabel(m)]);
+  for(let m=end;m>=start;m=shiftMonth(m,-1)) months.push(m);
   const move=n=>{const next=shiftMonth(month,n); if(next>=start&&next<=end)set(next)};
   const day=grid.days.find(d=>d.date===selected);
   const matches=rows.filter(r=>r.date===selected);
@@ -50,7 +52,7 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant}) {
     <h2><CalendarDays/>{merchant?"Purchase calendar":"Spending calendar"}</h2>
     <div className="ds-month">
       <button aria-label="Previous month" disabled={month<=start} onClick={()=>move(-1)}><ChevronLeft/></button>
-      <Choice compact label="Calendar month" value={month} options={months} change={set}/>
+      <PeriodPicker required label="Calendar month" value={month} months={months} change={set}/>
       <button aria-label="Next month" disabled={month>=end} onClick={()=>move(1)}><ChevronRight/></button>
     </div>
     <div className="ds-switch">{Object.entries(metrics).map(([k,v])=><button key={k} aria-pressed={metric===k} onClick={()=>measure(k)}>{v}</button>)}</div>
@@ -89,11 +91,11 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant}) {
   </section>;
 }
 
-export default function Calendar({rows,cardDetails,go,initial}) {
+export default function Calendar({rows,cardDetails,go,initial,remember}) {
   const [history,set]=useState(false);
   if(!rows.length) return <p>No transactions yet.</p>;
   return <>
     <div className="ds-switch"><button aria-pressed={!history} onClick={()=>set(false)}><CalendarDays/>Calendar</button><button aria-pressed={history} onClick={()=>set(true)}><History/>Timeline</button></div>
-    {history?<HistoryList {...{rows,go}}/>:<MonthMap rows={rows} first={rows.at(-1).date} last={rows[0].date} initial={initial||rows[0].date.slice(0,7)} cards={cardDirectory(cardDetails)} go={go}/>}
+    {history?<HistoryList {...{rows,go}}/>:<MonthMap remember={remember} rows={rows} first={rows.at(-1).date} last={rows[0].date} initial={initial||rows[0].date.slice(0,7)} cards={cardDirectory(cardDetails)} go={go}/>}
   </>;
 }

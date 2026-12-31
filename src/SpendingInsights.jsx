@@ -1,3 +1,6 @@
+import PeriodPicker from "./modern/PeriodPicker";
+import { periodLabel } from "./periods";
+import { dailyStats, reportPeriod } from "./insightStats";
 import { behaviour } from "./exploration";
 import { RewardLink } from "./RewardViews";
 import { rewardStats } from "./rewards";
@@ -175,7 +178,7 @@ function Changes({rows,month,latest,openMerchant}) {
   </>;
 }
 
-function Merchants({rows,selected,choose,go}) {
+function Merchants({rows,selected,choose,go,period}) {
   const {format,percent} = useMoney();
   const [metric,setMetric] = useState("spend");
   const merchants = breakdown(rows.filter(r=>r.merchant),"merchant").map(g=>g.name);
@@ -188,7 +191,7 @@ function Merchants({rows,selected,choose,go}) {
   const ordered=g.purchases.filter(r=>r.amount>0).sort((a,b)=>b.amount-a.amount);
   return <>
     <Pick label="Merchant" options={merchants.slice().sort()} value={name} change={choose}/>
-    <Hero label={name+" · Lifetime spend"} value={format(g.spend)}
+    <Hero label={name+" · "+(period ? periodLabel(period)+" spend" : "Lifetime spend")} value={format(g.spend)}
       chart={<ProfileChart title="Recent spending" items={g.monthly.slice(0,3).reverse().map(m=>[monthLabel(m.name),m.spend])}/>}>
       {count(g.count)} · Last purchase {g.last}
     </Hero>
@@ -200,7 +203,7 @@ function Merchants({rows,selected,choose,go}) {
           ["Most used source",g.source.name],
           ["Days since purchase",Math.max(0,gapDays(indiaDate(),g.last))],
         ]}/>
-        {go && <button className="ds-action" onClick={()=>go("Transactions",{period:"",merchant:[name]})}>View {count(g.count)}</button>}
+        {go && <button className="ds-action" onClick={()=>go("Transactions",{period,merchant:[name]})}>View {count(g.count)}</button>}
         <h4>Purchase range</h4>
         {ordered.length>0 && [["Highest",ordered[0]],["Lowest",ordered.at(-1)]].map(([title,row])=>
           <RewardLink key={title} title={title+" purchase"} className="gx-stat" rows={[row]}>
@@ -226,23 +229,23 @@ function Merchants({rows,selected,choose,go}) {
         {metric==="count" ? <PreviewList items={g.monthly}>{m=><div className="si-line" key={m.name}>{monthLabel(m.name)}<b>{m.count}</b></div>}</PreviewList> :
           <Bars items={g.monthly.map(m=>[monthLabel(m.name),metric==="average" ? average(m) : m.spend,count(m.count)])}/>}
       </Panel>
-      {go && <MonthMap key={name} rows={g.purchases} first={rows.at(-1).date} last={rows[0].date} initial={g.last.slice(0,7)} merchant={name} go={go}/>}
+      {go && <MonthMap key={name+period} rows={g.purchases} first={rows.at(-1).date} last={rows[0].date} initial={g.last.slice(0,7)} merchant={name} go={go}/>}
       <Panel title={"Merchant comparison · "+g.category} icon="Merchants">
-        <p>Lifetime spending in this merchant’s largest category. Select a merchant to see its profile.</p>
+        <p>Spending in this merchant’s largest category. Select a merchant to see its profile.</p>
         <Bars items={g.peers.map(p=>[p.name,p.spend,count(p.count)])} choose={choose}/>
       </Panel>
     </div>
   </>;
 }
 
-function Behaviour({rows,month,choose}) {
+function Behaviour({rows,month,choose,scope=month}) {
   const {format,percent,hidden}=useMoney();
-  const b=behaviour(rows,month);
+  const b=behaviour(rows,month,scope);
   const topSpend=b.top.reduce((n,m)=>n+m.spend,0);
   const rising=b.categories.filter(c=>c.rising);
   return <>
     <Panel title="Small purchases" icon="layers">
-      <p>Each threshold includes smaller purchases. Shares use this month’s gross spend.</p>
+      <p>Each threshold includes smaller purchases. Shares use gross spend for the selected period.</p>
       {b.small.map(g=><RewardLink key={g.limit} title={"Up to ₹"+g.limit} rows={g.entries} className="gx-stat">
         <span>Up to ₹{g.limit}<small>{count(g.count)}</small></span>
         <span>{format(g.spend)}<small>{percent(g.spend,b.total)}</small></span>
@@ -251,7 +254,7 @@ function Behaviour({rows,month,choose}) {
     <Panel title="Merchant concentration" icon="Merchants">
       {b.top.length?<><Stats items={[["Top "+b.top.length+" share",percent(topSpend,b.total)],["Combined spend",format(topSpend)]]}/>
         <Bars items={b.top.map(g=>[g.name,g.spend,percent(g.spend,b.total)])} choose={choose}/>
-        <p>Named merchants ranked against all spend this month. Select one for its lifetime profile.</p>
+        <p>Named merchants ranked against all spend in this period. Select one for its lifetime profile.</p>
       </>:<p>No merchants recorded.</p>}
     </Panel>
     <Panel title="Purchase frequency" icon="Habits">
@@ -263,9 +266,9 @@ function Behaviour({rows,month,choose}) {
     <Panel title="Frequent purchases in a day" icon="Habits">
       {b.clusters.length?<PreviewList items={b.clusters}>{g=><RewardLink key={g.date} title={g.date} rows={g.entries} className="gx-stat">
         <span>{g.date}<small>{count(g.count,"purchase")}</small></span><b>{format(g.spend)}</b>
-      </RewardLink>}</PreviewList>:<p>No days with three or more purchases this month.</p>}
+      </RewardLink>}</PreviewList>:<p>No days with three or more purchases in this period.</p>}
     </Panel>
-    <Panel title="Rising category spend" icon="Changes">
+    {scope===month && <><Panel title="Rising category spend" icon="Changes">
       <p>Spending rose each month across three consecutive months. Each comparison includes purchases through day {b.cutoff}.</p>
       {rising.length?rising.map(g=><RewardLink key={g.name} title={g.name} rows={g.entries.filter(r=>monthOf(r)>=b.observed.at(-3))} className="gx-stat">
         <span>{g.name}<small>{g.totals.slice(-3).map(format).join(" → ")}</small></span>
@@ -285,7 +288,35 @@ function Behaviour({rows,month,choose}) {
         </RewardLink>}</PreviewList>
         <p>Monthly standard deviation divided by average spend. Months with other purchases but none in the category count as zero.</p>
       </>}
-    </Panel>
+    </Panel></>}
+  </>;
+}
+
+function AnnualHabits({rows,period,choose}) {
+  const {format}=useMoney();
+  const [start,end]=reportPeriod(period,rows.at(-1).date,rows[0].date);
+  const current=rows.filter(r=>r.date.startsWith(period));
+  const data=dailyStats(current,start,end);
+  let streak=0,longest=0;
+  for(const d of data.days) {
+    streak=d.spend ? streak+1 : 0;
+    longest=Math.max(longest,streak);
+  }
+  return <>
+    <Hero label="Days without recorded spend" value={data.quiet+" of "+data.days.length}
+      chart={<Ring part={data.quiet} total={data.days.length} caption="No spend"/>}>
+      {start} – {end} · {count(current.length)}
+    </Hero>
+    <div className="si-grid">
+      <Panel title="Spending habits" icon="Habits">
+        <Stats items={[["Longest spending streak",count(longest,"day")],["Longest no-spend streak",count(data.longest,"day")],
+          ["Weekday average",data.weekday===null?"—":format(data.weekday)],["Weekend average",data.weekend===null?"—":format(data.weekend)]]}/>
+      </Panel>
+      <Panel title="Spending by month" icon="Changes">
+        <Bars items={breakdown(current.map(r=>({...r,month:monthOf(r)})),"month").sort((a,b)=>a.name.localeCompare(b.name)).map(g=>[monthLabel(g.name),g.spend,count(g.count)])}/>
+      </Panel>
+      <Behaviour rows={current} month={monthOf(current[0])} scope={period} choose={choose}/>
+    </div>
   </>;
 }
 
@@ -320,19 +351,19 @@ function Habits({rows,month,latest,choose}) {
 function Priorities({rows,month,months,openTransactions}) {
   const {format,percent,hidden} = useMoney();
   const [cut,setCut] = useState(10);
-  const current = rows.filter(r => monthOf(r)===month);
+  const current = rows.filter(r => r.date.startsWith(month));
   const total = summarize(current).spend;
   const groups = split(current);
   const discretionary = current.filter(r=>classification(r)==="Discretionary");
   const flexible = summarize(discretionary).spend;
-  const trend = months.filter(m=>m<=month).slice(0,6).map(m=>{
+  const trend = (month.length===7 ? months.filter(m=>m<=month).slice(0,6) : months.filter(m=>m.startsWith(month))).map(m=>{
     const parts = split(rows.filter(r=>monthOf(r)===m));
     return [monthLabel(m),parts.find(g=>g.name==="Discretionary")?.spend || 0,
       "Essential "+format(parts.find(g=>g.name==="Essential")?.spend || 0)];
   });
   return <>
     <Hero label="Discretionary spend" value={format(flexible)} chart={<Ring part={flexible} total={total} caption="Of gross"/>}>
-      {monthLabel(month)} · {format(total)} gross spend
+      {periodLabel(month)} · {format(total)} gross spend
     </Hero>
     <div className="si-grid">
       <Panel title="Spending split" icon="Priorities">
@@ -351,40 +382,43 @@ function Priorities({rows,month,months,openTransactions}) {
         {discretionary.length ? <div className="si-priority-links">
           <Bars items={breakdown(discretionary,"category").map(g=>[g.name,g.spend])}
             choose={name=>openTransactions({period:month,priority:"Discretionary",category:[name]})}/>
-        </div> : <p>No discretionary purchases this month.</p>}
+        </div> : <p>No discretionary purchases in this period.</p>}
       </Panel>
       <Panel title="Discretionary trend" icon="Habits">
         <Bars items={trend}/>
-        {!hidden && <p>Up to six recorded months ending in {monthLabel(month)}.</p>}
+        {!hidden && month.length===7 && <p>Up to six recorded months ending in {monthLabel(month)}.</p>}
       </Panel>
     </div>
   </>;
 }
 
-export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant,priorityMonth,openTransactions = filters=>go("Transactions",filters)}) {
-  const [tab,setTab] = useState(initialMerchant?"Merchants":priorityMonth?"Priorities":"Changes");
-  const [period,setPeriod] = useState(priorityMonth || "");
-  const [merchant,setMerchant] = useState(initialMerchant||"");
+export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant,periods,rememberPeriods,preferred,openTransactions = filters=>go("Transactions",filters)}) {
+  const [local,save]=useState({});
+  const state=periods || local;
+  const update=patch=>(rememberPeriods || save)({...state,...patch});
+  const tab=state.tab || (initialMerchant?"Merchants":"Changes");
+  const merchant=state.merchant || initialMerchant || "";
   if (!rows.length) return <p>No expenses to analyse yet.</p>;
-  const month = months.includes(period) ? period : months[0];
+  const month=state[tab] ?? (tab==="Merchants" ? "" : tab==="Priorities" ? preferred ?? months[0] : months[0]);
+  const entries=rows.filter(r=>r.date.startsWith(month));
   function openMerchant(name) {
-    setMerchant(name);
+    update({merchant:name,tab:"Merchants",...(tab==="Merchants"?{}:{Merchants:""})});
     rememberMerchant?.(name);
-    setTab("Merchants");
     window.scrollTo(0,0);
   }
   return <div className="si">
     <div className="si-tabs" role="group" aria-label="Spending insights">
-      {Object.keys(icons).map(name=><button key={name} aria-pressed={name===tab} onClick={()=>setTab(name)}><Icon name={name}/>{name}</button>)}
+      {Object.keys(icons).map(name=><button key={name} aria-pressed={name===tab} onClick={()=>update({tab:name})}><Icon name={name}/>{name}</button>)}
     </div>
-    {tab!=="Merchants" && <div className="si-filters">
-      <Pick label="Month" value={month} change={setPeriod} options={months.map(m=>[m,monthLabel(m)])}/>
-    </div>}
+    <div className="si-filters">
+      <PeriodPicker required={tab==="Changes"} value={month} change={v=>update({[tab]:v})} months={months}/>
+    </div>
     {go&&tab==="Changes"&&<Pulse rows={rows} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
     {go&&tab==="Changes"&&<Feed rows={rows} month={month} latest={rows[0].date} go={go}/>}
     {tab==="Changes" && <Changes rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
-    {tab==="Merchants" && <Merchants go={go} rows={rows} selected={merchant} choose={openMerchant}/>}
-    {tab==="Habits" && <Habits choose={openMerchant} rows={rows} latest={rows[0]} month={month}/>}
+    {tab==="Merchants" && <Merchants key={month} period={month} go={go} rows={entries} selected={merchant} choose={openMerchant}/>}
+    {tab==="Habits" && month.length!==7 && <AnnualHabits rows={rows} period={month} choose={openMerchant}/>}
+    {tab==="Habits" && month.length===7 && <Habits choose={openMerchant} rows={rows} latest={rows[0]} month={month}/>}
     {tab==="Priorities" && <Priorities openTransactions={openTransactions} rows={rows} months={months} month={month}/>}
   </div>;
 }

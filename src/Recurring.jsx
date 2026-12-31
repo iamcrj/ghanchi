@@ -84,13 +84,13 @@ function Payment({bill, asOf}) {
 export default function Recurring({rows,asOf,modern}) {
   const {format,hidden} = useMoney();
   const {active,review} = paymentPatterns(rows,asOf);
-  const [filter,setFilter] = useState("All");
+  const [filter,setFilter] = useState("Active");
   const [sort,setSort] = useState("date");
   const total = active.reduce((n,b) => n+b.amount,0);
   const fixed = active.reduce((n,b) => n+(b.fixed ? b.amount : 0),0);
   const check = active.filter(b => b.due < asOf);
   const next = active.find(b => b.due >= asOf);
-  const filters = {All:active, Fixed:active.filter(b => b.fixed), Variable:active.filter(b => !b.fixed), "Check payment":check};
+  const filters = {Active:active, Upcoming:active.filter(b=>b.due>=asOf), "Payment increased":active.filter(b=>b.change>0), Fixed:active.filter(b => b.fixed), Variable:active.filter(b => !b.fixed), "Check payment":check};
   const shown = [...filters[filter]];
   if (sort === "amount") shown.sort((a,b) => b.amount-a.amount);
   if (sort === "name") shown.sort((a,b) => a.name.localeCompare(b.name));

@@ -1,20 +1,26 @@
+import PeriodPicker from "./modern/PeriodPicker";
+import {periodLabel} from "./periods";
 import {SelectField} from "./modern/Controls"
 import { useMemo, useState } from "react";
 import { checks, validationPeriods } from "./validation.js";
-import { monthLabel } from "./reports.js";
+
 import { transaction } from "./analytics.js";
 import { useMoney } from "./preferences.js";
 import TransactionIcon from "./TransactionIcon.jsx";
 import PreviewList from "./PreviewList.jsx";
 
-export default function DataChecks({ rows, latestMonth }) {
+export default function DataChecks({ rows, period, onPeriod }) {
   const { format } = useMoney();
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const { all, periods, months } = useMemo(() => validationPeriods(rows), [rows]);
-  const [selected, setSelected] = useState(latestMonth ? months[0] || "" : "");
-  const month = periods.has(selected) ? selected : "";
-  const { total, entries, fixes } = periods.get(month) || all;
+  const [selected, setSelected] = useState("");
+  const month = period ?? selected;
+  const scoped = month.length===4 ? [...periods].filter(([key])=>key.startsWith(month)).map(([,data])=>data) : [];
+  const { total, entries, fixes } = month.length===4 ? {
+    total: scoped.reduce((n,g)=>n+g.total,0), fixes:scoped.reduce((n,g)=>n+g.fixes,0),
+    entries:all.entries.filter(e=>e.row.date.startsWith(month))
+  } : periods.get(month) || all;
   const matching = entries.filter(({row, issues, needsFix}) => {
     if (filter === "fix" ? !needsFix : filter === "review" ? needsFix :
       filter && !issues.some(issue => issue.key === filter)) return false;
@@ -24,12 +30,9 @@ export default function DataChecks({ rows, latestMonth }) {
   return <section className="pref-group data-checks">
     <h3>Expense validation</h3>
     {months.length > 0 && <div className="check-form check-period">
-      <label>Month<SelectField aria-label="Month" value={month} onChange={e => setSelected(e.target.value)}>
-        <option value="">All months · {all.fixes} to fix</option>
-        {months.map(key => <option key={key} value={key}>{monthLabel(key)} · {periods.get(key).fixes} to fix</option>)}
-      </SelectField></label>
+      <PeriodPicker months={months} value={month} counts={periods} change={onPeriod || setSelected}/>
     </div>}
-    <p aria-live="polite">Checked {total.toLocaleString("en-IN")} {total === 1 ? "transaction" : "transactions"} {month ? "in " + monthLabel(month) : "across all dates"}.</p>
+    <p aria-live="polite">Checked {total.toLocaleString("en-IN")} {total === 1 ? "transaction" : "transactions"} {month ? "in " + periodLabel(month) : "across all dates"}.</p>
     <div className="check-totals">
       <div>Passed<strong>{total - entries.length}</strong></div>
       <button aria-pressed={filter === "fix"} onClick={() => setFilter(filter === "fix" ? "" : "fix")}>Needs fixes<strong>{fixes}</strong></button>

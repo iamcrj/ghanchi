@@ -36,7 +36,7 @@ function Picker({ label, value, change, options }) {
   </label>;
 }
 
-function MonthlyChart({ months, year }) {
+export function MonthlyChart({ months, year }) {
   const { format, percent, hidden } = useMoney();
   const [metric, setMetric] = useState("spend");
   const [selected, select] = useState("");
@@ -74,7 +74,7 @@ function MonthlyChart({ months, year }) {
   </div>;
 }
 
-function Distribution({ entries }) {
+export function Distribution({ entries }) {
   const [field, setField] = useState("category");
   const [full, setFull] = useState(false);
   const {format, percent, hidden} = useMoney();
@@ -138,7 +138,7 @@ function Records({ stats }) {
   </div>;
 }
 
-export default function Recap({ rows, initialYear = "" }) {
+export default function Recap({ rows, initialYear = "", rememberYear }) {
   const { format, percent } = useMoney();
   const years = [...new Set(rows.map(r => r.date.slice(0,4)))];
   const [selection, setYear] = useState(initialYear);
@@ -150,7 +150,7 @@ export default function Recap({ rows, initialYear = "" }) {
   return <div className="yr">
     <div className="yr-heading">
       <h2>Year recap</h2>
-      <Picker label="Year" value={year} change={setYear} options={Object.fromEntries(years.map(y => [y,y]))} />
+      <Picker label="Year" value={year} change={v=>{setYear(v);rememberYear?.(v)}} options={Object.fromEntries(years.map(y => [y,y]))} />
     </div>
     <div className="yr-hero">
       <div>

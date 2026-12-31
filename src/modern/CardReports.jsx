@@ -93,11 +93,11 @@ export function Statements({ rows, cards, go, today, offset, setOffset }) {
   </Swipe>;
 }
 
-export function PaymentTypes({ entries, cards, month, change, periods, go }) {
+export function PaymentTypes({ entries, cards, month, picker, go }) {
   const groups = sourceTypes(entries, cards);
   const total = groups.reduce((sum,item) => sum + item.spend,0);
   return <>
-    <Choice label="Period" value={month} change={change} options={Object.entries(periods)}/>
+    {picker}
     <div className="cr-grid">
       {groups.map(item => <ReportCard key={item.type} item={item} go={go} month={month} rows={entries.filter(r=>item.sources.includes(r.payment))} total={total}/>)}
     </div>

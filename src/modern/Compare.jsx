@@ -1,3 +1,4 @@
+import PeriodPicker from "./PeriodPicker";
 import { useState } from "react";
 import { ArrowLeftRight, ArrowUpRight, CalendarRange, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { monthLabel, shiftMonth } from "../reports";
@@ -82,9 +83,11 @@ export default function Compare({rows,filters,latest,first,go,edit,months:availa
           <strong>{letters[i]} · {i?"Baseline":"Focus"}</strong>
           {mode==="custom" ? [start,end].map((v,j)=><label key={j}>{j?"To":"From"}
             <input type="date" value={v} onChange={e=>update(i,j?[start,e.target.value]:[e.target.value,end])}/>
-          </label>) : <Choice compact label={"Period "+letters[i]} value={start.slice(0,mode==="year"?4:7)}
-            options={mode==="year"?years.map(y=>[y,y]):months.map(m=>[m,monthLabel(m)])}
-            change={v=>update(i,periodRange(mode,v))}/>}
+          </label>) : mode==="year" ?
+            <Choice compact label={"Period "+letters[i]} value={start.slice(0,4)} options={years.map(y=>[y,y])}
+              change={v=>update(i,periodRange(mode,v))}/> :
+            <PeriodPicker required label={"Period "+letters[i]} months={months} value={start.slice(0,7)}
+              change={v=>update(i,periodRange(mode,v))}/>}
         </div>)}
       </div>
       <button className="gc-link" onClick={()=>setRanges([...ranges].reverse())}><ArrowLeftRight/> Swap periods</button>

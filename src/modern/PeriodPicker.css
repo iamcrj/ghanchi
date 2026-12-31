@@ -1,0 +1,45 @@
+.gc .gp-period,.gc .gp-years {display:flex;gap:6px;align-items:center;min-width:0}
+.gc .gp-years {justify-content:space-between;margin:8px 0}
+.gc .gp-period > .gc-choice {width:auto;flex:0 0 auto}
+.gc .gp-period > .gp-month,.gc .gp-period > .gc-choice > button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  white-space:nowrap;border:1px solid var(--r-rule);background:var(--r-surface);
+  color:var(--r-ink);border-radius:22px;padding:0 11px;min-height:40px;
+  font-size:13px;font-weight:600;width:auto;cursor:pointer;
+}
+.gc .gp-period > .gp-month svg {color:var(--r-muted)}
+.gc .gp-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gc .gp-grid button,.gc .gp-years button {
+  display:grid;place-items:center;min-width:40px;min-height:46px;
+  border-radius:14px;border:0;background:var(--r-bg);color:var(--r-ink);
+  font-size:14px;font-weight:600;padding:6px;cursor:pointer;
+}
+.gc .gp-grid button[aria-pressed=true] {background:var(--r-purple);color:var(--r-surface)}
+.gc .gp-grid button:disabled,.gc .gp-years button:disabled {opacity:.32;cursor:default}
+.gc .gp-grid button:enabled:hover,.gc .gp-years button:enabled:hover {outline:2px solid var(--r-purple)}
+.gc .gp-grid .gp-full {grid-column:1/-1}
+.gc .gp-grid small {font-size:11px;color:inherit}
+.gc .gp-tx {display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0 6px}
+.gc .gp-tx > .gc-choice {min-width:155px}
+.gc .gp-note time {white-space:nowrap}
+.gc .tx .gp-note {font-size:12px;color:var(--r-muted);margin:8px 0 16px}
+@media(max-width:530px) {
+  .gc .gp-tx > .gc-choice {width:100%}
+}
+@media(max-width:480px) {
+  .gc .gp-period > .gp-month,.gc .gp-period > .gc-choice > button {font-size:12px;padding-inline:8px;gap:4px}
+}
+.gc .gp-bars {display:flex;gap:2px;height:128px;margin:16px 0 8px}
+.gc .gp-bars button {height:100%;display:flex;align-items:end;flex:1;min-width:0;padding:0;background:var(--r-bg);border:0;border-radius:6px}
+.gc .gp-bars i {width:100%;border-radius:5px;background:var(--r-purple);opacity:.55}
+.gc .gp-bars [aria-pressed=true] i,.gc .gp-bars button:hover i {opacity:1}
+.gc .cc > .cc-controls:has(.gp-period) {grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.gc .ds-month .gp-period {justify-content:center}
+.gc .gp-period {flex-wrap:wrap}
+.gc .gc-head .gp-period {flex-wrap:nowrap}
+.gc .gp-grid .gp-full {font-size:13px}
+@media(max-width:580px) {
+  .gc .cc > .cc-controls:has(.gp-period),.gc .cmp-pair:has(.gp-period) {grid-template-columns:minmax(0,1fr)}
+  .gc .ds-month {gap:3px}
+  .gc .ds-month > button {width:32px}
+}

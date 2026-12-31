@@ -1,3 +1,5 @@
+import { MonthlyChart, Distribution } from "./Recap";
+import { yearWindow } from "./periods";
 import { RewardLink, RewardsAnalytics } from "./RewardViews";
 import { TransactionReturns } from "./TransactionReturns";
 import {SelectField} from "./modern/Controls"
@@ -72,7 +74,7 @@ function Summary({entries,days}) {
   </div>;
 }
 
-function PeriodChange({rows,window,allTime}) {
+function PeriodChange({rows,window,allTime,annual=false}) {
   const {format,percent} = useMoney();
   const [field,setField] = useState("category");
   const [full,setFull] = useState(false);
@@ -82,14 +84,16 @@ function PeriodChange({rows,window,allTime}) {
     <p>There isn’t enough matching history to compare these dates. Try a different period or clear the filters.</p>
   </Panel>;
   const after = summarize(current), before = summarize(prior);
-  const changes = spendingChanges(current,prior,field);
+  const subscriptions = list=>list.filter(r=>r.category==="Subscriptions").map(r=>({...r,service:r.merchant||r.subType}));
+  const changes = field==="subscriptions" ? spendingChanges(subscriptions(current),subscriptions(prior),"service") : spendingChanges(current,prior,field);
   const show = (key,value) => key === "count" ? value : format(value);
   const difference = after.count - before.count;
   const averageBefore = Math.round(before.spend / before.count);
   const averageAfter = Math.round(after.spend / after.count);
   return <div className="an-grid">
-    <Panel title={allTime ? "Latest month vs previous" : "Period comparison"} icon="Compare">
+    <Panel title={annual ? "Year over year" : allTime ? "Latest month vs previous" : "Period comparison"} icon="Compare">
       <p>{date(start)} – {date(end)}<br/>vs {date(previousStart)} – {date(previousEnd)}</p>
+      {annual && <small>Both periods use the same calendar boundaries.</small>}
       <div className="an-observation">
         <strong>{difference ? Math.abs(difference) + (difference > 0 ? " more " : " fewer ") +
           (Math.abs(difference) === 1 ? "purchase" : "purchases") : "Same number of purchases"}</strong>
@@ -97,6 +101,10 @@ function PeriodChange({rows,window,allTime}) {
           (averageAfter > averageBefore ? "rose" : "fell") + " from " + format(averageBefore) + " to " + format(averageAfter)}.</span>
       </div>
       <div className="an-comparison">
+        {annual && <div className="an-line">
+          <strong>Cashback rate</strong>
+          <span>{percent(before.cashback,before.spend)} → {percent(after.cashback,after.spend)}</span>
+        </div>}
         {Object.entries(labels).map(([key,label]) => {
           const delta = after[key] - before[key];
           return <div key={key} className="an-line">
@@ -107,7 +115,7 @@ function PeriodChange({rows,window,allTime}) {
       </div>
     </Panel>
     <Panel icon="Insights" title="What changed" control={<Choice label="Compare by" value={field} change={v => {setField(v);setFull(false);}}
-      options={[["category","Category"],["subType","Subcategory"],["payment","Payment source"]]}/>}>
+      options={[["category","Category"],["subType","Subcategory"],["payment","Payment source"],["merchant","Merchant"],["subscriptions","Subscriptions"]]}/>}>
       <p>Largest changes in gross spend for the compared dates.</p>
       {!changes.length && <p>Spending was unchanged.</p>}
       {(full ? changes : changes.slice(0,4)).map(g => <div className="an-line" key={g.name}>
@@ -254,36 +262,79 @@ function Records({entries,days}) {
   </Panel>;
 }
 
-export function Analytics({rows,months,period,chooseMonth,filters,clear,first,last,modern}) {
+function YearTrends({entries,year}) {
+  const {format} = useMoney();
+  const months = monthly(entries);
+  const sorted = [...months].sort((a,b)=>b.spend-a.spend);
+  return <div className="yr">
+    <MonthlyChart months={months} year={year}/>
+    <div className="an-grid">
+      <Panel title="Monthly spending" icon="Bars">
+        {[["Average",Math.round(summarize(entries).spend/months.length),months.length+" active months"],
+          ["Highest",sorted[0].spend,monthLabel(sorted[0].month)],
+          ["Lowest",sorted.at(-1).spend,monthLabel(sorted.at(-1).month)]].map(([label,n,note])=>
+          <div className="an-line" key={label}><div><strong>{label}</strong><span>{note}</span></div><b>{format(n)}</b></div>)}
+        <p>Includes partial months with transactions.</p>
+      </Panel>
+      <Distribution entries={entries}/>
+    </div>
+  </div>;
+}
+
+function DailyTrend({days}) {
+  const {format,hidden} = useMoney();
+  let running=0;
+  const values=[];
+  for (const day of days) { running+=day.spend; values.push({...day,total:running}); }
+  const [chosen,pick]=useState("");
+  const point=values.find(d=>d.date===chosen)||values.at(-1);
+  const max=Math.max(1,...values.map(d=>d.spend));
+  return <Panel title="Daily spending pace" icon="Bars">
+    <div className="gp-bars">{values.map(d=>
+      <button key={d.date} onClick={()=>pick(d.date)} aria-pressed={d===point} aria-label={date(d.date)+" · "+format(d.spend)}>
+        <i style={{height:hidden?"0%":Math.max(2,d.spend/max*100)+"%"}}/>
+      </button>)}</div>
+    <div className="an-line"><span>{date(values[0].date)}</span><span>{date(values.at(-1).date)}</span></div>
+    <div className="an-pair"><div>{date(point.date)}<strong>{format(point.spend)}</strong></div>
+      <div>Spent through this day<strong>{format(point.total)}</strong></div></div>
+  </Panel>;
+}
+
+export function Analytics({rows,period,filters,clear,first,last,modern,range,setRange}) {
   const [view,setView] = useState("Insights");
-  const [mode,setMode] = useState("");
-  const [custom,setCustom] = useState([first,last]);
-  const selected = mode || period;
+  const [local,save] = useState(null);
+  const mode = (range || local)?.mode || "";
+  const custom = (range || local)?.custom || [first,last];
+  const selected = mode || period || "";
   const [start,end] = reportPeriod(selected,first,last,custom);
   const valid = start && end && start >= first && end <= last && start <= end;
   const entries = valid ? between(rows,start,end) : [];
   const days = entries.length ? dailyStats(entries,start,end) : null;
-  const options = [["","All time"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom dates"],...months.map(m => [m,monthLabel(m)])];
-  function pick(value) {
-    if (["30","90","custom"].includes(value)) setMode(value);
-    else { setMode(""); chooseMonth(value); }
-  }
+  const yearly = !mode && period?.length===4;
+  const monthlyView = !mode && period?.length===7;
+  const prior = (yearly || monthlyView) && yearWindow(period,first,last);
+  const options = [["","Selected period"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom dates"]];
+  const update = setRange || save;
   return <div className="an">
     <div className="an-toolbar">
       <div className="an-tabs">{["Insights","Rewards","Calendar","Merchants","Records"].map(name =>
         <button key={name} aria-pressed={view===name} onClick={() => setView(name)}><Icon name={name}/>{modern&&name==="Insights"?"Trends":name}</button>)}</div>
-      <Choice label="Period" value={selected} change={pick} options={options}/>
+      <Choice label="Date range" value={mode} change={v=>update({mode:v,custom})} options={options}/>
     </div>
     {mode === "custom" && <div className="an-custom">{["From","To"].map((label,i) =>
       <label key={label}>{label}<input type="date" value={custom[i]} min={first} max={last}
-        onChange={e=>setCustom(custom.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>}
-    {!!filters.length && <div className="an-applied">Overview filters · {filters.join(" / ")}<button onClick={clear}>Clear all</button></div>}
+        onChange={e=>update({mode,custom:custom.map((v,j)=>i===j?e.target.value:v)})}/></label>)}</div>}
+    {!!filters.length && <div className="an-applied">Filters · {filters.join(" / ")}<button onClick={clear}>Clear all</button></div>}
     {!valid ? <p role="alert">Choose a start and end date between {date(first)} and {date(last)}, in order.</p> :
       !days ? <p>No transactions match this period and filters.</p> : <>
         <div className="an-dates">{date(start)} – {date(end)}</div>
         {view==="Rewards"?<RewardsAnalytics rows={entries} history={rows} end={end}/>:<Summary entries={entries} days={days.days.length}/>}
         {view === "Insights" && <>
-          <PeriodChange rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>
+          {yearly && <YearTrends key={period} entries={entries} year={period}/>}
+          {monthlyView && <DailyTrend days={days.days}/>}
+          {!yearly && <PeriodChange rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>}
+          {prior && <PeriodChange annual rows={rows} window={prior}/>}
+          {yearly && !prior && <p>Year-over-year comparison needs history from the start of the same period last year.</p>}
           <Patterns days={days} entries={entries}/>
         </>}
         {view === "Calendar" && <Calendar entries={entries} days={days} start={start} end={end}/>}

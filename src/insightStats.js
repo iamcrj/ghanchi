@@ -14,6 +14,8 @@ export function reportPeriod(period, first, last, custom) {
     return [start < first ? first : start,last];
   }
   if (!period) return [first,last];
+  if (period.length===4) return [first > period+"-01-01" ? first : period+"-01-01",
+    last < period+"-12-31" ? last : period+"-12-31"];
   const start = period + "-01", end = period + "-" + daysIn(period);
   return [start < first ? first : start, end > last ? last : end];
 }

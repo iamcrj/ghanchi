@@ -1,3 +1,4 @@
+import MerchantLink from "./MerchantLink";
 import { BackAmount, ReturnBreakdown, CashbackSummary } from "../TransactionReturns";
 import RowSummary from "./RowActions";
 import MonthlyStory from "./MonthlyStory";
@@ -136,6 +137,7 @@ function Activity({ rows, filtered, open, go, title = "Transactions" }) {
               {r.category} · {r.subType} · {r.payment}
               <p>{r.notes || r.description}</p>
               <ReturnBreakdown item={t}/>
+              <MerchantLink row={r}/>
             </div>
           </details>
         );

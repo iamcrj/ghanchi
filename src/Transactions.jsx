@@ -1,3 +1,7 @@
+import { createContext, useContext } from "react";
+import { CheckCircle2, Circle, ListChecks } from "lucide-react";
+import Selection from "./modern/Selection";
+import MerchantLink from "./modern/MerchantLink";
 import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
 import RowSummary from "./modern/RowActions";
 import {SelectField} from "./modern/Controls"
@@ -114,7 +118,9 @@ function Marked({text,query}){
   const i=text.toLowerCase().indexOf(query.toLowerCase())
   return !query||i<0?text:<>{text.slice(0,i)}<mark>{text.slice(i,i+query.length)}</mark>{text.slice(i+query.length)}</>
 }
+const SelectionContext=createContext(null);
 function Ledger({rows,modern,similar,query,dates,compact,open}) {
+  const selection=useContext(SelectionContext);
   const [copied,set]=useState("")
   async function copy(text){
     try {await navigator.clipboard.writeText(String(text));set("Copied")} catch {set("Copy unavailable")}
@@ -129,16 +135,20 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
       {dates&&<div className="gc-date">{new Date(group.name).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}<b>{format(totals.get(group.name))}</b></div>}
       {group.entries.map(row=>{
       const item = transaction(row);
-      return <Swipe key={row.txnId} left={modern?()=>similar(row,false):null}>
+      const selected=selection?.ids.has(row.txnId);
+      return <Swipe key={row.txnId} left={modern?()=>{if (!selection?.enabled) similar(row,false)}:null}>
 
-        <details>
-        <RowSummary row={row} open={open}>
+        <details data-picked={selected||undefined}>
+        <RowSummary row={row} open={open} onHold={selection?()=>selection.toggle(row):null}
+          onSelect={selection?.enabled?()=>selection.toggle(row):null}
+          aria-checked={selection?.enabled?selected:undefined} role={selection?.enabled?"checkbox":undefined}>
+
           {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
           <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{!dates&&row.date+" · "}{row.subType || row.category} · {row.payment}</span></span>
           <span><strong>{format(item.spend)}</strong>{!compact&&<span><BackAmount item={item}/> · Net {format(item.cashNet)}</span>}</span>
-          <Icon name="Down"/>
+          {selection?.enabled?(selected?<CheckCircle2/>:<Circle/>):<Icon name="Down"/>}
         </RowSummary>
-        <div className="tx-detail">
+        {!selection?.enabled && <><div className="tx-detail">
           <div>Category<strong>{row.category} · {row.subType || "Unspecified"}</strong></div>
           <div>Notes<strong>{row.notes || row.description}</strong></div>
           <div>Payment<strong>{row.payment}</strong></div>
@@ -150,10 +160,12 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
           {modern&&<div className="gc-tools">
             {compact&&<span><BackAmount item={item}/></span>}
             <button onClick={()=>similar(row,false)}>Similar purchases</button>
+            <MerchantLink row={row}/>
             {row.merchant&&<button onClick={()=>similar(row,true)}>Merchant history</button>}
             {!hidden&&<button onClick={()=>copy(row.amount)}>Copy amount</button>}
             <button onClick={()=>copy(row.notes||row.description)}>Copy notes</button><small role="status">{copied}</small>
           </div>}
+        </>}
       </details></Swipe>;
     })}</div>)}
     {limit < rows.length && <button className="tx-more" onClick={()=>setLimit(limit+20)}>Show more · {rows.length-limit} remaining</button>}
@@ -261,6 +273,17 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
     rememberActivity?.(next)
   }
   const [mode,setMode] = useState("Activity");
+  const [selection,pick]=useState(null);
+  const enabled=selection!==null;
+  const selected=enabled?rows.filter(r=>selection.has(r.txnId)):[];
+  function toggle(row) {
+    pick(prev=>{
+      const next=new Set(prev);
+      if (next.has(row.txnId)) next.delete(row.txnId);
+      else next.add(row.txnId);
+      return next;
+    });
+  }
   const {format,percent} = useMoney();
   const entries = matchingTransactions(rows,filters,defaultMonth);
   const periodError = filters.start && filters.end && filters.start>filters.end;
@@ -281,10 +304,14 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
     <div className="tx-modes">
       {Object.keys(modes).map(name=><button key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}><Icon name={name}/>{name}</button>)}
     </div>
+    {enabled && <Selection rows={selected} toggle={toggle} clear={()=>pick(null)}/>}
+    <SelectionContext.Provider value={modern && mode==="Activity"?{enabled,ids:selection||new Set(),toggle}:null}>
     <div className="tx-panel" key={mode+JSON.stringify(filters)}>
       <div className="tx-heading">
         <h2><Icon name={mode}/>{{Activity:"Transactions",Alerts:"Spending alerts",Cashback:"Cashback optimizer",Timeline:"Financial timeline",Lifestyle:"Lifestyle analysis",Subscriptions:"Subscription tracker"}[mode]}</h2>
-        {modern&&mode==="Activity"&&<button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button>}
+        {modern&&mode==="Activity"&&<div className="gx-actions">
+          <button className="gc-chip" onClick={()=>pick(enabled?null:new Set())}><ListChecks size={16}/>{enabled?"Done":"Select"}</button>
+          <button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button></div>}
       </div>
       {invalid ? <p role="alert">{periodError ? "The start date must be on or before the end date." : "Enter a valid nonnegative amount range."}</p> :
         !entries.length ? <p>No transactions match. Try resetting your filters.</p> :
@@ -293,5 +320,6 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
         groups.map(g=><Drill key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}
           note={count(g.count)+" · Net "+format(g.cashNet)} value={format(g.spend)} entries={g.entries}/>)}
     </div>
+    </SelectionContext.Provider>
   </div>;
 }

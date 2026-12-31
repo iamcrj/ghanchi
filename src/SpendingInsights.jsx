@@ -1,3 +1,6 @@
+import { behaviour } from "./exploration";
+import { RewardLink } from "./RewardViews";
+import { rewardStats } from "./rewards";
 import Pulse from "./modern/Pulse"
 import {MonthMap} from "./modern/Calendar"
 import {gapDays,indiaDate} from "./modern/discovery"
@@ -180,6 +183,9 @@ function Merchants({rows,selected,choose,go}) {
   const name = merchants.includes(selected) ? selected : merchants[0];
   const g = merchantProfile(rows,name);
   const best = g.best;
+  const rewards=rewardStats(g.purchases);
+  const refunded=g.purchases.filter(r=>transaction(r).refunds>0);
+  const ordered=g.purchases.filter(r=>r.amount>0).sort((a,b)=>b.amount-a.amount);
   return <>
     <Pick label="Merchant" options={merchants.slice().sort()} value={name} change={choose}/>
     <Hero label={name+" · Lifetime spend"} value={format(g.spend)}
@@ -195,8 +201,25 @@ function Merchants({rows,selected,choose,go}) {
           ["Days since purchase",Math.max(0,gapDays(indiaDate(),g.last))],
         ]}/>
         {go && <button className="ds-action" onClick={()=>go("Transactions",{period:"",merchant:[name]})}>View {count(g.count)}</button>}
+        <h4>Purchase range</h4>
+        {ordered.length>0 && [["Highest",ordered[0]],["Lowest",ordered.at(-1)]].map(([title,row])=>
+          <RewardLink key={title} title={title+" purchase"} className="gx-stat" rows={[row]}>
+            <span>{title} purchase<small>{row.date}</small></span><b>{format(transaction(row).spend)}</b>
+          </RewardLink>)}
         <h4>Highest recorded cashback rate</h4>
         <p>{best ? best.name+" · "+percent(best.cashback,best.spend)+" across "+count(best.count,"non-refunded purchase") : "No eligible cashback recorded."}</p>
+      </Panel>
+      <Panel title="Rewards and refunds" icon="Merchants">
+        {[["issuer","Card cashback"],["merchantBonus","Merchant bonuses"],["unsplit","Unsplit cashback"]].map(([key,title])=>
+          <RewardLink key={key} title={title} rows={g.purchases} metric={key} initial="earned" className="gx-stat">
+            <span>{title}<small>{count(rewardStats(g.purchases,key).earned.length)} · {percent(rewards[key],g.spend)} of spend</small></span>
+            <b>{format(rewards[key])}</b>
+          </RewardLink>)}
+        <RewardLink rows={refunded} title="Refunded transactions" className="gx-stat">
+          <span>Refunds<small>{refunded.length} of {g.count} transactions · {percent(refunded.length,g.count)}</small></span>
+          <b>{format(g.refunds)}</b>
+        </RewardLink>
+        <p>Card and merchant rewards are estimated using configured card rules. Purchases without a listed rate show unsplit cashback.</p>
       </Panel>
       <Panel title="Monthly trend" icon="Changes">
         <Pick label="Measure" value={metric} change={setMetric} options={[["spend","Gross spend"],["average","Average purchase"],["count","Transaction count"]]}/>
@@ -212,7 +235,61 @@ function Merchants({rows,selected,choose,go}) {
   </>;
 }
 
-function Habits({rows,month,latest}) {
+function Behaviour({rows,month,choose}) {
+  const {format,percent,hidden}=useMoney();
+  const b=behaviour(rows,month);
+  const topSpend=b.top.reduce((n,m)=>n+m.spend,0);
+  const rising=b.categories.filter(c=>c.rising);
+  return <>
+    <Panel title="Small purchases" icon="layers">
+      <p>Each threshold includes smaller purchases. Shares use this month’s gross spend.</p>
+      {b.small.map(g=><RewardLink key={g.limit} title={"Up to ₹"+g.limit} rows={g.entries} className="gx-stat">
+        <span>Up to ₹{g.limit}<small>{count(g.count)}</small></span>
+        <span>{format(g.spend)}<small>{percent(g.spend,b.total)}</small></span>
+      </RewardLink>)}
+    </Panel>
+    <Panel title="Merchant concentration" icon="Merchants">
+      {b.top.length?<><Stats items={[["Top "+b.top.length+" share",percent(topSpend,b.total)],["Combined spend",format(topSpend)]]}/>
+        <Bars items={b.top.map(g=>[g.name,g.spend,percent(g.spend,b.total)])} choose={choose}/>
+        <p>Named merchants ranked against all spend this month. Select one for its lifetime profile.</p>
+      </>:<p>No merchants recorded.</p>}
+    </Panel>
+    <Panel title="Purchase frequency" icon="Habits">
+      <PreviewList items={b.frequency}>{g=><RewardLink key={g.name} title={g.name} rows={g.entries} className="gx-stat">
+        <span>{g.name}<small>{count(g.days,"active day")}</small></span>
+        <span>{count(g.count,"purchase")}<small>{format(g.spend)}</small></span>
+      </RewardLink>}</PreviewList>
+    </Panel>
+    <Panel title="Frequent purchases in a day" icon="Habits">
+      {b.clusters.length?<PreviewList items={b.clusters}>{g=><RewardLink key={g.date} title={g.date} rows={g.entries} className="gx-stat">
+        <span>{g.date}<small>{count(g.count,"purchase")}</small></span><b>{format(g.spend)}</b>
+      </RewardLink>}</PreviewList>:<p>No days with three or more purchases this month.</p>}
+    </Panel>
+    <Panel title="Rising category spend" icon="Changes">
+      <p>Spending rose each month across three consecutive months. Each comparison includes purchases through day {b.cutoff}.</p>
+      {rising.length?rising.map(g=><RewardLink key={g.name} title={g.name} rows={g.entries.filter(r=>monthOf(r)>=b.observed.at(-3))} className="gx-stat">
+        <span>{g.name}<small>{g.totals.slice(-3).map(format).join(" → ")}</small></span>
+      </RewardLink>):<p>No sustained increases found for this period.</p>}
+      <h4>Recurring payment increases</h4>
+      {b.bills.length?b.bills.map(bill=><RewardLink key={bill.category+bill.name} rows={bill.history} title={bill.name} className="gx-stat">
+        <span>{bill.name}<small>{format(bill.amount-bill.change)} → {format(bill.amount)}</small></span>
+        <b>{hidden?"": "+"}{format(bill.change)}</b>
+      </RewardLink>):<p>No increases detected in recurring payments this month.</p>}
+    </Panel>
+    <Panel title="Spending volatility" icon="Changes">
+      {b.observed.length<3?<p>At least three months of recorded spending are needed.</p>:<>
+        <p>Most variable first · {b.observed.length} recorded months ending {monthLabel(month)}, through day {b.cutoff}. Lower percentages mean steadier spending.</p>
+        <PreviewList items={b.categories}>{g=><RewardLink key={g.name} title={g.name} rows={g.entries} className="gx-stat">
+          <span>{g.name}<small>{format(Math.min(...g.totals))} – {format(Math.max(...g.totals))}</small></span>
+          <b>{percent(g.variation,1)}</b>
+        </RewardLink>}</PreviewList>
+        <p>Monthly standard deviation divided by average spend. Months with other purchases but none in the category count as zero.</p>
+      </>}
+    </Panel>
+  </>;
+}
+
+function Habits({rows,month,latest,choose}) {
   const {format,percent,hidden} = useMoney();
   const days = monthDays(month,latest);
   const h = habits(rows,month,days);
@@ -223,6 +300,7 @@ function Habits({rows,month,latest}) {
       {count(h.count,"purchase")} · {(h.count/days).toFixed(1)} per day
     </Hero>
     <div className="si-grid">
+      <Behaviour rows={rows} month={month} choose={choose}/>
       <Panel title="Spending habits" icon="Habits">
         <Stats items={[
           ["Longest spending streak",count(h.longestOn,"day")],["Longest no-spend streak",count(h.longestOff,"day")],
@@ -306,7 +384,7 @@ export default function SpendingInsights({rows,months,go,initialMerchant,remembe
     {go&&tab==="Changes"&&<Feed rows={rows} month={month} latest={rows[0].date} go={go}/>}
     {tab==="Changes" && <Changes rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
     {tab==="Merchants" && <Merchants go={go} rows={rows} selected={merchant} choose={openMerchant}/>}
-    {tab==="Habits" && <Habits rows={rows} latest={rows[0]} month={month}/>}
+    {tab==="Habits" && <Habits choose={openMerchant} rows={rows} latest={rows[0]} month={month}/>}
     {tab==="Priorities" && <Priorities openTransactions={openTransactions} rows={rows} months={months} month={month}/>}
   </div>;
 }

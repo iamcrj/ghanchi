@@ -1,3 +1,4 @@
+import { refreshChanges } from "./exploration";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Privacy, useSetting } from "./preferences.js";
 import { apiUrl, clearExpenseCache, loadExpenses } from "./expenses.js";
@@ -59,7 +60,7 @@ function Expenses({onSignOut}) {
     const controller = new AbortController();
     loadExpenses(controller.signal, { forceRefresh: request > 0 }).then(data => {
       if (controller.signal.aborted) return;
-      setExpenses(data);
+      setExpenses(previous=>previous && request>0 ? {...data,changes:refreshChanges(previous.rows,data.rows)} : data);
       setLoading(false);
       setSavedAt(data.savedAt);
     }).catch(reason => {
@@ -114,6 +115,7 @@ function Expenses({onSignOut}) {
       !rows ? <main className="wrap app-loading" role="status"><img src="./mark.svg" width="42" alt="" /> Loading expenses…<div className="gc-loading" /></main> :
       <Suspense fallback={<div className="gc-loading"/>}><Dashboard
         rows={rows}
+        changes={expenses.changes}
         cardDetails={expenses.metadata?.cardDetails}
         loading={loading}
         error={error}

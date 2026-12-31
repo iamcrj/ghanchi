@@ -29,7 +29,9 @@ import { useSetting } from "../preferences";
 import { format, monthOf, spendingOptions, transaction } from "../analytics";
 import { monthLabel } from "../reports";
 import { amountInPaise, dimensions } from "../explorer";
-import { Modern } from "./context";
+import RefreshChanges from "./RefreshChanges";
+import "./Exploration.css";
+import { Modern, MerchantNavigation } from "./context";
 import { empty, subset, keys } from "./data";
 import { Sheet, Choice } from "./Controls";
 import Home from "./Home";
@@ -245,7 +247,7 @@ function ReportView({active,children}) {
   return seen && <Activity mode={active?"visible":"hidden"}>{children}</Activity>;
 }
 
-export default function Dashboard({ rows, cardDetails, loading, error, savedAt, onRefresh, settings }) {
+export default function Dashboard({ rows, changes, cardDetails, loading, error, savedAt, onRefresh, settings }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
@@ -366,7 +368,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   }, [loading, error]);
   useEffect(() => {
     if (toast) {
-      const timer = setTimeout(() => notify(""), 2300);
+      const timer = setTimeout(() => notify(""), toast==="Expenses refreshed"?6500:2300);
       return () => clearTimeout(timer);
     }
   }, [toast]);
@@ -417,6 +419,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
   );
   return (
     <Modern.Provider value={true}>
+      <MerchantNavigation.Provider value={merchant=>go("Insights",{merchant})}>
       <MotionConfig reducedMotion="user">
         <div
           data-palette={palette}
@@ -521,9 +524,13 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
             {["Overview", "Advanced reports"].includes(view) && (
               <Toolbar chipsOnly rows={rows} filters={filters} update={set} />
             )}
+            {panel==="changes" && changes && <Sheet title="Since last refresh" close={close}>
+              <RefreshChanges changes={changes}/>
+            </Sheet>}
             {panel === "info" && (
               <Sheet title="Expense data" close={close}>
                 <p>Cached data. Refresh for the latest expenses.</p>
+                {changes && <button className="gc-chip" onClick={()=>show("changes")}>View last refresh · {changes.count} changes</button>}
                 {savedAt && <p>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</p>}
               </Sheet>
             )}
@@ -549,7 +556,10 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
             {toast && (
               <div className="gc-toast" role="status">
                 <Check size={16} />
-                {toast}
+                {toast==="Expenses refreshed" && changes ? <>
+                  <span>{changes.count || changes.unreliable ? changes.added.length+" new · "+changes.edited.length+" updated · "+changes.removed.length+" removed" : "No changes"}</span>
+                  <button onClick={()=>{notify("");show("changes")}}>Details</button>
+                </>:toast}
                 {undo && toast==="Filters cleared" && <button onClick={()=>{set(undo);setUndo(null);notify("")}}>Undo</button>}
               </div>
             )}
@@ -650,6 +660,7 @@ export default function Dashboard({ rows, cardDetails, loading, error, savedAt, 
           </main>
         </div>
       </MotionConfig>
+      </MerchantNavigation.Provider>
     </Modern.Provider>
   );
 }

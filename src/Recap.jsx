@@ -1,3 +1,5 @@
+import { milestones } from "./exploration";
+import { RewardLink } from "./RewardViews";
 import {SelectField} from "./modern/Controls"
 import { useState } from "react";
 import { breakdown } from "./analytics.js";
@@ -143,6 +145,7 @@ export default function Recap({ rows, initialYear = "" }) {
   const year = years.includes(selection) ? selection : years[0];
   const entries = rows.filter(row => row.date.startsWith(year));
   const stats = annualStats(entries);
+  const {reached,favourite,best}=milestones(entries);
   const { totals, months, first, last, topCategory } = stats;
   return <div className="yr">
     <div className="yr-heading">
@@ -170,6 +173,19 @@ export default function Recap({ rows, initialYear = "" }) {
         ["Cashback rate",percent(totals.cashback,totals.spend),"Of gross spend"],
         ["Top category",topCategory.name,percent(topCategory.spend,totals.spend) + " of spend"],
       ].map(([title,value,note]) => <div key={title}><span>{title}</span><strong>{value}</strong><span>{note}</span></div>)}
+    </div>
+    <div className="yr-panel">
+      <h3><Icon name="star"/>Milestones · {year}</h3>
+      {reached.map(m=><RewardLink key={m.metric} title={m.metric==="spend"?"Gross spend":"Cashback"} rows={entries.filter(r=>r.date<=m.date && (m.metric==="spend"?r.amount:r.cashback))} className="gx-stat">
+        <span>First {format(m.target)} {m.metric==="spend"?"spent":"in cashback"}<small>{date(m.date)}</small></span>
+      </RewardLink>)}
+      {favourite && <RewardLink title={favourite.name} rows={entries.filter(r=>r.merchant===favourite.name && r.amount>0)} className="gx-stat">
+        <span>Most frequent merchant<small>{favourite.name}</small></span><b>{count(favourite.count)}</b>
+      </RewardLink>}
+      {best && <RewardLink rows={entries.filter(r=>r.payment===best.name)} metric="issuer" initial="earned" title={best.name} className="gx-stat">
+        <span>Most card cashback<small>{best.name} · Excludes merchant bonuses</small></span><b>{format(best.issuer)}</b>
+      </RewardLink>}
+      {!reached.length && !favourite && !best && <p>No milestones recorded yet.</p>}
     </div>
     <MonthlyChart key={year} months={months} year={year} />
     <div className="yr-grid"><Distribution key={year} entries={entries} /><Records stats={stats} /></div>

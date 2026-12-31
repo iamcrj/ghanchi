@@ -1,3 +1,4 @@
+import MerchantLink from "./modern/MerchantLink";
 import { createPortal } from "react-dom";
 import { useContext, useState } from "react";
 import { ChevronDown, ChevronRight, CreditCard, Gift, Layers, TrendingUp, Trophy, Store, CalendarDays, Info } from "lucide-react";
@@ -44,6 +45,7 @@ function Purchase({row,metric}) {
       {row.notes && row.notes!==row.merchant && <small>{row.notes}</small>}
       <strong><BackAmount item={item}/> · Net {format(item.cashNet)}</strong>
       <ReturnBreakdown item={item}/>
+      <MerchantLink row={row}/>
       {!row.reward && item.cashback>0 && <small>Unsplit cashback · No card rate supplied</small>}
     </div>}
   </div>;

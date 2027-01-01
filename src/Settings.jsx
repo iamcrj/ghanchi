@@ -39,7 +39,7 @@ function Switch({ label, description, value, save }) {
   </label>;
 }
 
-function DataSettings({ profile, rows, savedAt, loading, onRefresh }) {
+function DataSettings({ profile, rows, savedAt, loading, onRefresh, configSavedAt, refreshingConfig, configBusy, onRefreshConfig }) {
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState("");
   const cache = cacheStatus(profile);
@@ -66,10 +66,18 @@ function DataSettings({ profile, rows, savedAt, loading, onRefresh }) {
         <button className="pref-danger" disabled={loading} onClick={clear}>Confirm clear</button>
       </div>
     </div> : <div className="pref-actions">
-      <button className="pref-primary" disabled={loading} onClick={onRefresh}><Mark name="refresh" />{loading ? "Refreshing…" : "Refresh now"}</button>
+      <button className="pref-primary" disabled={loading} onClick={onRefresh}><Mark name="refresh" />{loading && !refreshingConfig ? "Refreshing…" : "Refresh expenses"}</button>
       {cache && <button disabled={loading} onClick={() => setConfirm(true)}><Mark name="trash" />Clear cache</button>}
     </div>}
     {notice && <p role="status">{notice}</p>}
+    {configSavedAt && <div className="pref-config">
+      <strong>Configuration</strong>
+      <p>Last refreshed {date(configSavedAt)}</p>
+      <p>Update transaction options, card rules, permissions and expenses for {profile==="Combined"?"both profiles":profile}.</p>
+      <button disabled={loading || configBusy} onClick={onRefreshConfig}>
+        <Mark name="refresh" />{refreshingConfig ? "Updating…" : "Refresh configuration"}
+      </button>
+    </div>}
   </Group>;
 }
 

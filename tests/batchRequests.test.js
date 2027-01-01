@@ -19,18 +19,25 @@ test("writes require explicit flags and unique addressable entries",()=>{
   assert.ok(editableIds([original]).has(original.txnId));
 });
 
-test("batch input validates dates, amounts, subcategories and merchant rules",()=>{
+test("batch input requires only date, amount, payment, category and notes",()=>{
   assert.equal(problem(values),undefined);
+  const requiredOnly={...values,merchant:"",subType:"",cashback:"",refunds:""};
+  assert.equal(problem(requiredOnly),undefined);
+  assert.equal(problem({...requiredOnly,subType:"Food Delivery"}),undefined);
+  assert.equal(problem({...requiredOnly,category:"Travel",notes:"Parking"}),undefined);
+  assert.equal(payload("add",{values:requiredOnly}).notes,"Lunch");
+  assert.equal(payload("add",{values:{...requiredOnly,merchant:"  ",notes:" Amazon "}}).notes,"Amazon");
+  assert.equal(payload("add",{values:{...requiredOnly,merchant:" Amazon Now ",notes:" Fresh fruit "}}).notes,"Amazon Now|Fresh fruit");
   for(const patch of [{amount:""},{amount:"-1"},{refunds:"invalid"},{date:"2027-02-29"},
-      {merchant:"Cafe|other"},{subType:"Petrol"},{subType:"Food Delivery",merchant:""}])
+      {merchant:"Cafe|other"},{category:""},{payment:" "},{notes:"  "}])
     assert.ok(problem({...values,...patch}));
 });
 
 test("edits preserve dates and only touch modified columns, deletions use identity only",()=>{
   assert.deepEqual(payload("delete",{original}),{txn_id:original.txnId});
   assert.deepEqual(payload("edit",{original,values:{...values,cashback:"0"}}),{txn_id:original.txnId,cashback:0});
-  assert.deepEqual(payload("edit",{original,values:{...values,merchant:""}}),{txn_id:original.txnId,notes:"| Lunch"});
-  assert.deepEqual(payload("edit",{original,values:{...values,notes:"Dinner"}}),{txn_id:original.txnId,notes:"Cafe | Dinner"});
+  assert.deepEqual(payload("edit",{original,values:{...values,merchant:""}}),{txn_id:original.txnId,notes:"Lunch"});
+  assert.deepEqual(payload("edit",{original,values:{...values,notes:"Dinner"}}),{txn_id:original.txnId,notes:"Cafe|Dinner"});
 });
 
 test("one array POST per operation, indexed partial failures and safe retry",async()=>{
@@ -45,7 +52,7 @@ test("one array POST per operation, indexed partial failures and safe retry",asy
   const result=await sendBatch(url,configs,"add",[{values},{values:{...values,amount:"7"}}],request);
   assert.equal(posts.length,1);
   assert.equal(posts[0].length,2);
-  assert.deepEqual(posts[0][0],{type:"Food",date:original.date,subType:"Dining Out",amount:150.25,source:"Card",notes:"Cafe | Lunch",cashback:1.3,refunds:0});
+  assert.deepEqual(posts[0][0],{type:"Food",date:original.date,subType:"Dining Out",amount:150.25,source:"Card",notes:"Cafe|Lunch",cashback:1.3,refunds:0});
   assert.equal(result.saved,1);
   assert.equal(result.failures.length,1);
   assert.doesNotMatch(result.failures[0].error,/internal data/);
@@ -80,7 +87,7 @@ test("duplicate creates an independent, editable insert without identity or prio
   const item=duplicateDraft(source,"2027-02-01");
   assert.equal(problem(item.values),undefined);
   assert.deepEqual(payload("add",item),{
-    date:"2027-02-01",type:"Food",subType:"Dining Out",source:"Card",notes:"Cafe | Lunch",
+    date:"2027-02-01",type:"Food",subType:"Dining Out",source:"Card",notes:"Cafe|Lunch",
     amount:150.25,cashback:0,refunds:0
   });
   item.values.amount="90";
@@ -88,4 +95,13 @@ test("duplicate creates an independent, editable insert without identity or prio
   assert.equal(source.amount,150.25);
   assert.equal(source.refunds,15);
   assert.equal(allowedAction({...configs,allowInsert:0},"add"),false);
+});
+
+test("configured lists allow new categories and subcategories while retaining legacy edits",()=>{
+  const config={categories:["Education"],subCategories:["Tuition"]};
+  assert.equal(problem({...values,category:"Education",subType:"Tuition"},config),undefined);
+  assert.equal(problem({...values,category:"Education",subType:""},config),undefined);
+  assert.equal(problem(values,config,original),undefined);
+  assert.ok(problem(values,config));
+  assert.ok(problem({...values,category:"Education",subType:"Unknown"},config));
 });

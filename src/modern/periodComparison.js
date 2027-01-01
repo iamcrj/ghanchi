@@ -11,17 +11,19 @@ export function initialRanges(month, mode) {
   return [month, shiftMonth(month, mode === "year" ? -12 : -1)].map(m => periodRange(mode,m));
 }
 
-export function comparePeriods(rows, ranges) {
+export function comparePeriods(rows, ranges, credits=[]) {
   return ranges.map(([start,end]) => {
     const entries = rows.filter(r => r.date >= start && r.date <= end);
-    return { start, end, entries, ...summarize(entries) };
+    const payments = credits.filter(r=>r.date>=start && r.date<=end);
+    return { start, end, entries, ...(payments.length ? {payments} : {}), ...summarize(entries,payments) };
   });
 }
 
 export function contributors(periods, field, metric) {
   const groups = new Map();
   for (const [index,period] of periods.entries()) {
-    for (const row of period.entries) {
+    const includeCredits = metric==="cashNet" && ["category","subType"].includes(field);
+    for (const row of includeCredits ? period.entries.concat(period.payments || []) : period.entries) {
       const name = labelOf(row, field);
       if (!groups.has(name)) groups.set(name,[[],[]]);
       groups.get(name)[index].push(row);

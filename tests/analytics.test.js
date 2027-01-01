@@ -62,3 +62,13 @@ test("transaction money back includes refunds without changing the cashback rate
   assert.equal(transaction({amount:20}).back,0);
   assert.equal(transaction({amount:0, refunds:1.23}).back,123);
 });
+
+test("round half paise consistently before calculating cashback, refunds and net",()=>{
+  const totals=summarize([{amount:10.075,cashback:1.005,refunds:0.005}]);
+  assert.deepEqual([totals.spend,totals.cashback,totals.refunds,totals.cashNet],[1008,101,1,906]);
+});
+test("linked filters accept multiple selections and normalize missing payment labels",()=>{
+  const rows=[{date:"2027-01-01",category:"Home",payment:"—"},{date:"2026-12-01",category:"Food",payment:"Visa"}];
+  assert.deepEqual(spendingOptions(rows,{category:["Home","Food"]}).payment,["Unspecified","Visa"]);
+  assert.deepEqual(spendingOptions(rows,{payment:"Unspecified"}).category,["Home"]);
+});

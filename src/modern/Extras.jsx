@@ -1,7 +1,7 @@
 import { RewardLink } from "../RewardViews";
 import { useState } from "react";
 import { BadgePercent, ChevronDown, ChevronLeft, ChevronRight, Info } from "lucide-react";
-import { monthOf, summarize, breakdown } from "../analytics";
+import { toPaise, monthOf, summarize, breakdown } from "../analytics";
 import { comparison, daysIn, monthLabel, shiftMonth } from "../reports";
 import { opportunities } from "../explorer";
 import { useMoney } from "../preferences";
@@ -32,7 +32,7 @@ function CashbackGap({ estimates, openTransactions }) {
           <button
             className="gap-row"
             key={name}
-            onClick={() => openTransactions(name)}
+            onClick={() => openTransactions(name,entries)}
             aria-label={`View ${name} transactions. Estimated extra cashback of ${format(extra)} with ${card.name} at a historical rate of ${rate}.`}
           >
             <TransactionIcon row={entries[0]} />
@@ -129,8 +129,9 @@ export function Wallet({ entries, rows, wallet, current, setSelected, go, month,
         <CashbackGap
           key={JSON.stringify([month, current.name])}
           estimates={estimates}
-          openTransactions={(name) =>
-            go("Transactions", { payment: [current.name], subType: [name], period: month })
+          openTransactions={(name, purchases) =>
+            go("Transactions", { payment: [current.name], subType: [name], period: month,
+              gapIds:purchases.map(row=>row.txnId) })
           }
         />
       )}
@@ -203,7 +204,7 @@ export function Schedule({ active, asOf }) {
         name: b.name,
         date: r.date,
         paid: true,
-        amount: Math.round(r.amount * 100),
+        amount: toPaise(r.amount),
       })),
       ...(b.due ? [{ name: b.name, date: b.due, amount: b.amount }] : []),
     ])

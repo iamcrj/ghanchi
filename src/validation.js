@@ -1,4 +1,4 @@
-import { monthOf } from "./analytics.js";
+import { monthOf, transaction } from "./analytics.js";
 
 export const allowed = {
   Groceries: ["Online Groceries", "Offline Groceries"],
@@ -106,11 +106,12 @@ export function validateExpenses(rows, now = new Date()) {
       add("merchant", cab ? "Add the cab operator’s name." : "Add the merchant name for this purchase.");
     else if (row.merchant.trim() && missing(row.merchant))
       add("placeholder", "Check whether a merchant name is available.", true);
-    if (missing(row.payment))
+    if (missing(row.sourceName ?? row.payment))
       add("source", "Check which payment source was used.", true);
     if (counts.get(keys[index]) > 1)
       add("duplicate", "Another entry has the same date, amounts and purchase details. Check for a repeated entry.", true);
-    if (Math.round(row.cashback*100) + Math.round(row.refunds*100) > Math.round(row.amount*100))
+    const {back, spend} = transaction(row);
+    if (back > spend)
       add("credit", "Check whether the cashback or refund belongs to another purchase.", true);
     if (row.date > today) add("future", "Confirm the purchase date or check for a planned expense.", true);
     if (row.amount === 0 && !row.cashback && !row.refunds)

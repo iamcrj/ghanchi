@@ -17,6 +17,10 @@ export function amountInPaise(text) {
 }
 
 export function parseQuery(query, latest) {
+  // A bare number in Activity should match the same amount as Quick search.
+  // Keep four-digit calendar years searchable as dates.
+  const amount = amountInPaise(query);
+  if (amount !== null && !/^(19|20)\d{2}$/.test(query.trim())) return {exact:amount,words:[]};
   const rules = {};
   const words = query.toLowerCase()
     .replace(/\b(last|this|current) month\b/g, (_,when) => {
@@ -52,7 +56,10 @@ export function matchingTransactions(rows, filters, defaultMonth = "") {
   const min = Math.max(rules.min ?? 0, Math.round(Number(f.min)*100));
   const max = Math.min(rules.max ?? Infinity, f.max === "" ? Infinity : Math.round(Number(f.max)*100));
   const status = rules.status || f.status;
+  const gapIds = f.gapIds && new Set(f.gapIds);
   const matched = rows.filter(r => {
+    if (gapIds && !gapIds.has(r.txnId)) return false;
+    if (f.purchaseHistory && (!r.amount || r.refunds)) return false;
     if (period && !r.date.startsWith(period)) return false;
     if (f.priority && classification(r) !== f.priority) return false;
     if ((f.start && r.date < f.start) || (f.end && r.date > f.end)) return false;

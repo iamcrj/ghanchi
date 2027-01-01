@@ -1,18 +1,19 @@
 import {SelectField} from "./modern/Controls"
 import { useMemo, useState } from "react";
 import { dimensions, pivot } from "./pivot.js";
-import { summarize } from "./analytics.js";
+import { reportRows, summarize } from "./analytics.js";
 import { useMoney } from "./preferences.js";
 
 const defaults = [["category"], ["month"]];
 const metrics = { spend: "Gross spend", cashNet: "Net spend", cashback: "Cashback", refunds: "Refunds",
   rate: "Cashback %", count: "Transactions", average: "Average spend" };
 
-export default function Pivot({ rows }) {
+export default function Pivot({ rows, credits=[] }) {
   const [axes, setAxes] = useState(defaults);
   const [metric, setMetric] = useState("spend");
   const { format, percent } = useMoney();
-  const data = useMemo(() => pivot(rows, ...axes), [rows, axes]);
+  const adjusted = metric==="cashNet" && axes.flat().every(k=>["category","subType","year","month","date"].includes(k));
+  const data = useMemo(() => pivot(adjusted ? reportRows(rows,credits) : rows, ...axes), [rows, axes, adjusted, credits]);
   const available = Object.keys(dimensions).filter(field => !axes.flat().includes(field));
   function display(total) {
     if (metric === "count") return total.count;
@@ -48,7 +49,8 @@ export default function Pivot({ rows }) {
     </div>
     <div className="pivot-tools"><button onClick={() => setAxes([...axes].reverse())}>⇄ Swap axes</button>
       <span>{rows.length} transactions</span></div>
-    {rows.length ? <div className="matrix" tabIndex={0}>
+    {metric==="cashNet" && credits.length>0 && <small>{adjusted ? "Includes Paid Back" : "Paid Back is excluded when grouping by merchant, payment source or notes."}</small>}
+    {data.groups.length ? <div className="matrix" tabIndex={0}>
       <table aria-label={metrics[metric]}>
         <thead><tr><th>{names(axes[0]) || "All expenses"}{axes[1].length ? " × " + names(axes[1]) : ""}</th>
           {data.columns.map(col => <th key={col.key}>{axes[1].length ? label(col.key) : metrics[metric]}</th>)}

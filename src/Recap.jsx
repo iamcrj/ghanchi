@@ -2,7 +2,7 @@ import { milestones } from "./exploration";
 import { RewardLink } from "./RewardViews";
 import {SelectField} from "./modern/Controls"
 import { useState } from "react";
-import { breakdown } from "./analytics.js";
+import { reportRows, breakdown } from "./analytics.js";
 import { annualComparison, annualStats } from "./annual.js";
 import { monthLabel, pad } from "./reports.js";
 import { useMoney } from "./preferences.js";
@@ -68,6 +68,7 @@ export function MonthlyChart({ months, year }) {
       {Object.entries(metrics).map(([key,label]) => <div key={key}>
         <span>{label}</span><b>{key === "count" ? active.count : format(active[key])}</b>
       </div>)}
+      {!!active.paidBack && <div><span>Paid Back</span><b>{format(active.paidBack)}</b></div>}
       <div><span>Cashback rate</span><b>{percent(active.cashback,active.spend)}</b></div>
     </div>
     <p>Select a month for details. Faded months have no recorded transactions.</p>
@@ -138,13 +139,13 @@ function Records({ stats }) {
   </div>;
 }
 
-export default function Recap({ rows, initialYear = "", rememberYear }) {
+export default function Recap({ rows, credits=[], initialYear = "", rememberYear }) {
   const { format, percent } = useMoney();
   const years = [...new Set(rows.map(r => r.date.slice(0,4)))];
   const [selection, setYear] = useState(initialYear);
   const year = years.includes(selection) ? selection : years[0];
   const entries = rows.filter(row => row.date.startsWith(year));
-  const stats = annualStats(entries);
+  const stats = annualStats(entries,credits.filter(r=>r.date.startsWith(year)));
   const {reached,favourite,best}=milestones(entries);
   const { totals, months, first, last, topCategory } = stats;
   return <div className="yr">
@@ -156,6 +157,7 @@ export default function Recap({ rows, initialYear = "", rememberYear }) {
       <div>
         <span>Net spend · {year}</span>
         <strong>{format(totals.cashNet)}</strong>
+        {!!totals.paidBack && <span>Paid Back · {format(totals.paidBack)}</span>}
         <span>{date(first)} – {date(last)} · {count(totals.count)}</span>
       </div>
       <div className="yr-summary">
@@ -189,6 +191,6 @@ export default function Recap({ rows, initialYear = "", rememberYear }) {
     </div>
     <MonthlyChart key={year} months={months} year={year} />
     <div className="yr-grid"><Distribution key={year} entries={entries} /><Records stats={stats} /></div>
-    <Comparison rows={rows} year={year} />
+    <Comparison rows={reportRows(rows,credits)} year={year} />
   </div>;
 }

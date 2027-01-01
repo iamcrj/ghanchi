@@ -2,7 +2,7 @@ import { useMoney } from "../preferences";
 import { transaction } from "../analytics";
 import PreviewList from "../PreviewList";
 
-const labels={spend:"Gross spend",cashback:"Cashback",refunds:"Refunds",cashNet:"Net spend",
+const labels={paidBack:"Paid Back",spend:"Gross spend",cashback:"Cashback",refunds:"Refunds",cashNet:"Net spend",
   category:"Category",subType:"Subcategory",payment:"Payment source",merchant:"Merchant",notes:"Notes",date:"Date"};
 
 export default function RefreshChanges({changes}) {

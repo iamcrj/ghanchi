@@ -6,7 +6,7 @@ export function monthDays(month, latest) {
   return month === monthOf(latest) ? dayOf(latest) : daysIn(month);
 }
 
-export function comparison(rows, month, latest, category = "") {
+export function comparison(rows, month, latest, category = "", credits = []) {
   const previous = shiftMonth(month, -1);
   const days = Math.min(monthDays(month, latest), daysIn(previous));
   const end = month + "-" + pad(days);
@@ -15,16 +15,19 @@ export function comparison(rows, month, latest, category = "") {
   const scoped = rows.filter(r => (!category || r.category === category) && dayOf(r) <= days);
   const current = scoped.filter(r => monthOf(r) === month);
   const before = scoped.filter(r => monthOf(r) === previous);
-  const now = summarize(current), then = summarize(before);
+  const payments = credits.filter(r=>(!category || r.category===category) && dayOf(r)<=days && [month,previous].includes(monthOf(r)));
+  const now = summarize(current,payments.filter(r=>monthOf(r)===month));
+  const then = summarize(before,payments.filter(r=>monthOf(r)===previous));
   const volume = then.count && now.count ? Math.round((now.count-then.count)*then.spend/then.count) : now.spend-then.spend;
   const effects = {
     frequency: volume,
     average: now.spend-then.spend-volume,
     cashback: then.cashback-now.cashback,
     refunds: then.refunds-now.refunds,
+    ...(payments.length ? {paidBack:(then.paidBack||0)-(now.paidBack||0)} : {}),
   };
   const changes = new Map();
-  for (const r of [...current,...before]) {
+  for (const r of [...current,...before,...payments]) {
     const name = r.subType || r.category;
     changes.set(name, (changes.get(name) || 0) + (monthOf(r) === month ? 1 : -1)*transaction(r).cashNet);
   }

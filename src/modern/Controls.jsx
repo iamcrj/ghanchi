@@ -18,8 +18,10 @@ export function Sheet({ title, close, children, anchor }) {
     }
     position();
     window.addEventListener("resize", position);
+    // Leave focus on the dialog's close button until a touch user taps Search.
+    const touchPicker = anchor && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
     const focus = el.querySelector("input[type=search], [aria-pressed=true]");
-    focus?.focus();
+    if (focus && !(touchPicker && focus.matches("input"))) focus.focus();
     return () => {
       el.close();
       window.removeEventListener("resize", position);
@@ -30,7 +32,20 @@ export function Sheet({ title, close, children, anchor }) {
       ref={ref}
       aria-label={title}
       className={"gc-sheet " + (anchor ? "anchored" : "")}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
       onCancel={(e) => {
+        // Some mobile back gestures cannot be cancelled. Restore a dialog
+        // that the owner kept mounted to confirm discarding a draft.
+        const dialog = e.currentTarget;
+        if (!e.cancelable) requestAnimationFrame(() => {
+          if (dialog.isConnected && !dialog.open) dialog.showModal();
+        });
+        e.preventDefault();
         e.stopPropagation();
         close();
       }}
@@ -61,11 +76,14 @@ export function Sheet({ title, close, children, anchor }) {
   );
 }
 
-export function Choice({ label, value, options, change, disabled, compact = false, placeholder }) {
+export function Choice({ label, value, options, change, disabled, compact = false, placeholder, allowCustom = false }) {
   const [anchor, set] = useState(null),
     [q, search] = useState("");
   const selected = options.find(([v]) => String(v) === String(value));
-  const matches = options.filter(([, n]) => String(n).toLowerCase().includes(q.trim().toLowerCase()));
+  const query = q.trim().replace(/\s+/g," ");
+  const matches = options.filter(([, n]) => String(n).toLowerCase().includes(query.toLowerCase()));
+  const custom = allowCustom && query && !/^[-–—]$/.test(query) &&
+    !matches.some(([,name])=>String(name).toLowerCase()===query.toLowerCase());
   return (
     <span className="gc-choice">
       {!compact && <small>{label}</small>}
@@ -86,12 +104,12 @@ export function Choice({ label, value, options, change, disabled, compact = fals
       </button>
       {anchor && (
         <Sheet title={label} close={() => set(null)} anchor={anchor}>
-          {options.length > 6 && (
+          {(allowCustom || options.length > 6) && (
             <input
               type="search"
               aria-label={"Find " + label}
               value={q}
-              placeholder="Search options"
+              placeholder={allowCustom ? "Search or enter a new source" : "Search options"}
               onKeyDown={(e) => {
                 if (["ArrowDown", "Enter"].includes(e.key)) {
                   e.preventDefault();
@@ -130,7 +148,8 @@ export function Choice({ label, value, options, change, disabled, compact = fals
                 {String(key) === String(value) && <Check size={16} />}
               </button>
             ))}
-            {!matches.length && <p>No matching options. Try a shorter search.</p>}
+            {custom && <button type="button" onClick={()=>{change(query); set(null)}}>Use “{query}”</button>}
+            {!matches.length && !custom && <p>{allowCustom ? "Enter a payment source above." : "No matching options. Try a shorter search."}</p>}
           </div>
         </Sheet>
       )}

@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  ChevronDown, UsersRound, LockKeyhole, Columns2, Calculator, CreditCard, CalendarRange, Zap, CirclePlus,
+  HandCoins, ChevronDown, UsersRound, LockKeyhole, Columns2, Calculator, CreditCard, CalendarRange, Zap, CirclePlus,
   LayoutDashboard,
   WalletCards,
   ArrowLeftRight,
@@ -13,7 +13,7 @@ import {
   Settings as Gear,
   PanelLeft,
   ChevronRight,
-  Settings2,
+  X,
   Search,
   Eye,
   EyeOff,
@@ -24,18 +24,21 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
-import { useSetting } from "../preferences";
+import DimensionFields from "../DimensionFields";
+import { useMoney, useSetting } from "../preferences";
 import { available, views } from "../expenses";
+import SubmissionStatus from "../SubmissionStatus";
 import ExpenseBatch from "../ExpenseBatch";
 import { allowedAction } from "../batchRequests";
-import { format, monthOf, transaction } from "../analytics";
+import { format, monthOf, summarize, transaction } from "../analytics";
 import PeriodPicker from "./PeriodPicker";
 import { asFilters, defaultPeriod } from "../periods";
-import { amountInPaise, dimensions } from "../explorer";
+import { amountInPaise, dimensions, initial } from "../explorer";
 import RefreshChanges from "./RefreshChanges";
 import "./Exploration.css";
 import { Modern, MerchantNavigation } from "./context";
-import { empty, subset, keys, filterOptions, changeFilter, periodRows } from "./data";
+import PaidBack from "./PaidBack";
+import { matchingCredits, empty, subset, keys, filterOptions, changeFilter, periodRows, selectedValues, withSelections } from "./data";
 import { Sheet, Choice } from "./Controls";
 import Home from "./Home";
 import "@fontsource-variable/inter";
@@ -48,10 +51,12 @@ const Cards = lazy(() => import("../Cards.jsx").then((m) => ({ default: m.Cards 
 const Analytics = lazy(() => import("../Reports.jsx").then((m) => ({ default: m.Analytics })));
 const Transactions = lazy(() => import("../Transactions.jsx"));
 const Insights = lazy(() => import("../SpendingInsights.jsx"));
-const Recurring = lazy(() => import("../Recurring.jsx"));
+const loadRecurring = () => import("../Recurring.jsx");
+const loadSettings = () => import("../Settings.jsx");
+const Recurring = lazy(loadRecurring);
 const Recap = lazy(() => import("../Recap.jsx"));
 const Pivot = lazy(() => import("../Pivot.jsx"));
-const Settings = lazy(() => import("../Settings.jsx"));
+const Settings = lazy(loadSettings);
 const pages = {
   Overview: LayoutDashboard,
   Transactions: ArrowLeftRight,
@@ -66,6 +71,7 @@ const pages = {
   Recurring: CalendarClock,
   "Year recap": CalendarDays,
   "Advanced reports": Table2,
+  "Paid Back": HandCoins,
   Settings: Gear,
 };
 const names = Object.keys(pages),
@@ -79,17 +85,18 @@ function ReportPeriod({rows, filters, update}) {
 
 function Finder({ rows, go, close, visited, recent, apply }) {
   const [q, set] = useState("");
+  const {hidden} = useMoney();
   const text = q.trim().toLowerCase();
   const results = names.filter((n) => n.toLowerCase().includes(text)).map((n) => [n, () => go(n)]);
   if (text) {
     const amount = amountInPaise(text);
-    if (amount !== null) {
+    if (amount !== null && !hidden) {
       const count = rows.filter(row => transaction(row).spend === amount).length;
       const query = format(amount);
       results.push([query + " · " + count + (count === 1 ? " transaction" : " transactions"),
         () => go("Transactions", { query, period: "" })]);
     }
-    if (amount === null || /^\d/.test(text)) {
+    if (hidden || amount === null || /^(19|20)\d{2}$/.test(text)) {
       results.push(["Search transactions for “" + q + "”", () => go("Transactions", { query: q, period: "" })]);
     }
     for (const key of ["merchant", "category", "subType", "payment"]) {
@@ -138,8 +145,31 @@ function Finder({ rows, go, close, visited, recent, apply }) {
   );
 }
 
-function FilterPanel({ rows, filters, update, close, comparing }) {
-  const [f, set] = useState(comparing ? {...filters,month:""} : filters);
+function OverviewFilters({rows,paidBack,filters,update,close,comparing}) {
+  const [draft,set]=useState(filters);
+  const {format}=useMoney();
+  const scoped=comparing ? rows : periodRows(rows,draft);
+  const summary=summarize(subset(scoped,draft),periodRows(matchingCredits(paidBack,draft),draft));
+  const selected=selectedValues(draft);
+  return <Sheet title={comparing?"Comparison filters":"Filter overview"} close={close}>
+    <div className="af-sheet overview-sheet">
+      {comparing ? <small>Selections apply to both periods.</small> :
+        <ReportPeriod rows={rows} filters={draft} update={set}/>}
+      <DimensionFields rows={scoped} f={{...initial,...selected}} set={values=>set(withSelections(draft,values))}/>
+    </div>
+    <div className="af-footer">
+      {!comparing && <div className="overview-preview" role="status">
+        <span>{summary.count.toLocaleString("en-IN")} {summary.count===1?"transaction":"transactions"}</span>
+        <strong>Net {format(summary.cashNet)}</strong>
+      </div>}
+      <button onClick={()=>set({...draft,...empty,month:draft.month})}>Clear filters</button>
+      <button onClick={()=>{update(draft);close()}}>Apply filters</button>
+    </div>
+  </Sheet>;
+}
+
+function FilterPanel({ rows, filters, update, close }) {
+  const [f, set] = useState(filters);
   const opts = filterOptions(rows, f);
   const count = periodRows(subset(rows, f), f).length;
   const overview = filters.year !== undefined;
@@ -147,8 +177,7 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
   return (
     <Sheet title="Explore your spending" close={close}>
       <div className="gc-form">
-        {comparing && <small>These filters apply to both periods.</small>}
-        {!comparing && <ReportPeriod rows={rows} filters={f} update={set}/> }
+        <ReportPeriod rows={rows} filters={f} update={set}/>
         {Object.entries(dimensions).map(([k, label]) => (
           <Choice
             key={k}
@@ -164,11 +193,11 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
         <button
           className="gc-primary"
           onClick={() => {
-            update(comparing ? {...f,month:filters.month} : f);
+            update(f);
             close();
           }}
         >
-          {comparing ? "Apply to comparison" : "Show " + count + " transactions"}
+          {"Show " + count + " transactions"}
         </button>
       </div>
     </Sheet>
@@ -176,23 +205,24 @@ function FilterPanel({ rows, filters, update, close, comparing }) {
 }
 
 function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
-  const overview = f.year !== undefined;
-  const active = keys.filter((k) => f[k]);
+  const selected=selectedValues(f);
+  const active=keys.flatMap(k=>selected[k].map(value=>[k,value]));
   if (chipsOnly)
     return active.length ? (
-      <div className="gc-tools current-filters">
-        {active.map((k) => (
-          <button className="gc-chip" key={k} onClick={() => update({ ...f, [k]: "" })}>
-            {f[k]} ×
+      <div className="af-chips overview-chips">
+        {active.map(([k,value]) => (
+          <button key={k+value} aria-label={"Remove "+dimensions[k]+" · "+value}
+            onClick={()=>update(withSelections(f,{...selected,[k]:selected[k].filter(v=>v!==value)}))}>
+            {value}<X size={14}/>
           </button>
         ))}
-        <button onClick={() => update(overview ? {...empty, year:""} : empty)}>Clear all</button>
+        <button className="af-clear" onClick={()=>update({...f,...empty,month:f.month})}>Clear filters</button>
       </div>
     ) : null;
   return (
     <div className="gc-tools">
       <ReportPeriod rows={rows} filters={f} update={update}/>
-      <button className="gc-chip" aria-label="Filters" onClick={open}>
+      <button className="gc-chip" aria-label="Filters" data-active={active.length>0 || undefined} onClick={open}>
         <SlidersHorizontal size={16} />
         <span className="filter-label">Filters</span>{active.length || ""}
       </button>
@@ -200,8 +230,9 @@ function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
   );
 }
 
-function Reports({ rows }) {
+function Reports({ rows, credits }) {
   const [q, set] = useState("");
+  const amount = amountInPaise(q);
   return (
     <>
       <input
@@ -211,9 +242,9 @@ function Reports({ rows }) {
         value={q}
         onChange={(e) => set(e.target.value)}
       />
-      <Pivot
+      <Pivot credits={q.trim()?[]:credits}
         rows={rows.filter((r) =>
-          [r.description, r.notes, r.merchant, r.subType, r.category, r.payment]
+          amount !== null ? transaction(r).spend === amount : [r.description, r.notes, r.merchant, r.subType, r.category, r.payment]
             .join(" ")
             .toLowerCase()
             .includes(q.toLowerCase()),
@@ -230,7 +261,16 @@ function ReportView({active,children}) {
   return seen && <Activity mode={active?"visible":"hidden"}>{children}</Activity>;
 }
 
-export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, cardDetails, loading, error, savedAt, onRefresh, settings }) {
+function PagePreview({view}) {
+  return <div className="gc-preview" role="status" aria-label={"Loading "+view}>
+    <i/>
+    {[0,1].map(n=><div key={n} aria-hidden="true">
+      <i/><i/><i/><i/>
+    </div>)}
+  </div>;
+}
+
+export default function Dashboard({ paidBack=[], submissions, syncing, rows, configs, changes, cardDetails, loading, error, savedAt, onRefresh, settings }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
@@ -263,7 +303,6 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
   const [top, toTop] = useState(false);
   const scroll = useRef({}),
     pull = useRef(null),
-    writing = useRef(false),
     pending = useRef(false);
   const months = [...new Set(rows.map(monthOf))];
   const preferred = defaultPeriod(months, preference);
@@ -272,10 +311,12 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
     ? pagesState[view] || (view==="Compare" ? empty : defaults) : empty;
   const analytics = pagesState.Analytics || defaults;
   const matching = subset(rows, filters);
+  const credits = matchingCredits(paidBack,filters);
   const items = periodRows(matching, filters);
   const latest = rows[0]?.date;
   function updateFilters(next) {
-    if (Object.values(filters).some(Boolean) && !Object.values(next).some(Boolean)) {
+    const cleared = keys.some(k=>filters[k]) && !keys.some(k=>next[k]);
+    if (cleared || (Object.values(filters).some(Boolean) && !Object.values(next).some(Boolean))) {
       setUndo({view,filters});
       notify("Filters cleared");
     } else setUndo(null);
@@ -358,8 +399,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
     if (loading) pending.current = true;
     else if (pending.current) {
       pending.current = false;
-      if (!error && !writing.current) queueMicrotask(() => notify("Expenses refreshed"));
-      writing.current=false;
+      if (!error) queueMicrotask(() => notify("Expenses refreshed"));
     }
   }, [loading, error]);
   useEffect(() => {
@@ -369,10 +409,14 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
     }
   }, [toast]);
   const tools = <Toolbar rows={rows} filters={filters} update={updateFilters} open={() => show("filters")} />;
+  function refreshFromDashboard() {
+    if (!onRefresh()) notify("Refreshed recently");
+  }
   const info = {
     ...settings,
+    configBusy: submissions.busy || syncing,
     rows,
-    onRefresh,
+    onRefresh:()=>onRefresh("settings"),
     savedAt,
     loading,
     preference,
@@ -385,18 +429,18 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
     },
   };
   const close = () => show("");
-  const writeBlocked = !!(loading || offline || error);
-  function refreshAfterWrite() {
-    writing.current = true;
-    afterWrite();
-  }
+  const writeBlocked = !!(loading || offline || error || syncing);
+  const onSubmit = (action,entries)=>submissions.submit(configs,action,entries);
   function link(name, mobile = false) {
+    const prepare = name==="Recurring" ? loadRecurring : name==="Settings" ? loadSettings : null;
+    const preload = prepare ? ()=>{prepare().catch(()=>{});} : undefined;
     const Icon = pages[name],
       active = name === view || (mobile && name === "More" && names.indexOf(view) > 4);
     return (
       <button
         key={name}
         title={name}
+        onPointerEnter={preload} onFocus={preload} onTouchStart={preload}
         aria-label={name}
         aria-current={active ? "page" : undefined}
         onClick={() => go(name)}
@@ -456,10 +500,9 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               a &&
               b.clientY - a.clientY > 110 &&
               Math.abs(b.clientX - a.clientX) < 45 &&
-              !loading &&
               !document.querySelector("dialog[open]")
             )
-              onRefresh();
+              refreshFromDashboard();
             pull.current = null;
           }}
         >
@@ -481,7 +524,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
             </button>
             <nav aria-label="Sections">
               <small>Workspace</small>
-              {["Overview", "Transactions", "Cards", "Recurring"].map((n) => link(n))}
+              {["Overview", "Transactions", "Cards", "Recurring", "Paid Back"].map((n) => link(n))}
               <small>Explore</small>
               {["Analytics", "Compare", "Calendar", "Insights", "Simulator", "Year recap", "Advanced reports"].map((n) => link(n))}
               <div className="rail-bottom">{link("Settings")}</div>
@@ -502,14 +545,6 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               {view === "Overview" && (
                 <div className="gc-line gc-toolbar">
                   {tools}
-                  <button
-                    className="gc-icon"
-                    title="Customise overview"
-                    aria-label="Customise overview"
-                    onClick={() => show("custom")}
-                  >
-                    <Settings2 size={18} />
-                  </button>
                 </div>
               )}
               <button className="gc-chip gc-find" aria-label="Quick search" onClick={() => show("find")}>
@@ -527,8 +562,8 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               <div className="redesign-refresh-control">
                 <button
                   className="redesign-icon-button"
-                  disabled={loading}
-                  onClick={onRefresh}
+                  aria-busy={loading}
+                  onClick={refreshFromDashboard}
                   aria-label="Refresh data"
                   title="Refresh expenses"
                 >
@@ -544,6 +579,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
                 </button>
               </div>
             </div>
+            <SubmissionStatus {...{submissions,profile,rows,configs,syncing}} blocked={writeBlocked}/>
             {panel.profileAnchor && <Sheet title="Switch expense view" anchor={panel.profileAnchor} close={close}>
               <div className="profile-options">
                 {views.map(name => (
@@ -560,7 +596,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               </div>
             </Sheet>}
             {["Overview", "Advanced reports"].includes(view) && (
-              <Toolbar chipsOnly rows={rows} filters={filters} update={set} />
+              <Toolbar chipsOnly rows={rows} filters={filters} update={updateFilters} />
             )}
             {panel==="changes" && changes && <Sheet title="Since last refresh" close={close}>
               <RefreshChanges changes={changes}/>
@@ -573,10 +609,12 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               </Sheet>
             )}
             {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{rememberPage("Overview",{...v,year:""});go("Overview");window.scrollTo(0,0)}} />}
-            {panel === "filters" && <FilterPanel comparing={view === "Compare"} rows={rows} filters={filters} update={updateFilters} close={close} />}
+            {panel === "filters" && (view==="Overview" || view==="Compare"
+              ? <OverviewFilters paidBack={paidBack} comparing={view==="Compare"} rows={rows} filters={filters} update={updateFilters} close={close}/>
+              : <FilterPanel rows={rows} filters={filters} update={updateFilters} close={close}/>)}
             {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
-            {panel==="add" && <ExpenseBatch apiUrl={apiUrl} action="add" initial={[]} rows={rows} configs={configs}
-              cardDetails={cardDetails} blocked={writeBlocked} afterWrite={refreshAfterWrite} close={close}/>}
+            {panel==="add" && <ExpenseBatch action="add" initial={[]} rows={rows} configs={configs}
+              blocked={writeBlocked} onSubmit={onSubmit} close={close}/>}
             {panel==="quick" && <Sheet title="Quick actions" close={close}>
               <div className="ds-quick">
                 {allowedAction(configs,"add") && <button disabled={writeBlocked || settings.hidden} onClick={()=>show("add")}>
@@ -597,7 +635,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
               </div>
             </Sheet>}
             {toast && (
-              <div className="gc-toast" role="status">
+              <div className="gc-toast" role="status" data-recent={toast==="Refreshed recently" || undefined}>
                 <Check size={16} />
                 {toast==="Expenses refreshed" && changes ? <>
                   <span>{changes.count || changes.unreliable ? changes.added.length+" new · "+changes.edited.length+" updated · "+changes.removed.length+" removed" : "No changes"}</span>
@@ -609,36 +647,31 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
             {(error || offline) && (
               <p role="alert">
                 {offline ? "Offline" : "Refresh failed"} · Showing saved expenses.{" "}
-                <button onClick={onRefresh}>Retry</button>
+                <button onClick={refreshFromDashboard}>Retry</button>
               </p>
             )}
-            <Suspense
-              fallback={
-                <div className="gc-loading" role="status">
-                  Loading {view}…
-                </div>
-              }
-            >
+            <Suspense fallback={<PagePreview view={view}/>}>
               <div className="gc-page">
                 {view === "Overview" && (
                   <Home
-                    {...{ rows, items, matching, filters, go, close }}
-                    custom={panel === "custom"}
+                    {...{ rows, items, matching, credits, filters, go }}
                     update={updateFilters}
                   />
                 )}
-                {view==="Calendar" && <Calendar {...{rows,cardDetails,go}} initial={pagesState.Calendar} remember={v=>rememberPage("Calendar",v)}/>}
-                {["Simulator","Card assistant"].includes(view) && <Planner {...{rows,cardDetails,months,go}} assistant={view==="Card assistant"}/>}
+                {view==="Paid Back" && <PaidBack credits={paidBack}/>}
+                {view==="Calendar" && <Calendar paidBack={paidBack} {...{rows,cardDetails,go}} initial={pagesState.Calendar} remember={v=>rememberPage("Calendar",v)}/>}
+                {["Simulator","Card assistant"].includes(view) && <Planner {...{rows,cardDetails,months,go,paidBack}} assistant={view==="Card assistant"}/>}
                 {view === "More" && (
                   <div className="gc-box gc-more">
                     {names.slice(5).map((n) => link(n))}
                   </div>
                 )}
                 {view === "Transactions" && (
-                  <Transactions
+                  <Transactions paidBack={paidBack}
                     rows={rows}
-                    {...{apiUrl,configs,cardDetails}}
-                    afterWrite={refreshAfterWrite}
+                    configs={configs}
+                    writePending={submissions.pending}
+                    onSubmit={onSubmit}
                     writeBlocked={writeBlocked}
                     defaultMonth=""
                     key={drill.id}
@@ -652,7 +685,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
                   <Cards key={cardTarget.id} initialSource={cardTarget.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={pagesState.Cards ?? preferred} onPeriod={v=>rememberPage("Cards",v)} go={go} />
                 </ReportView>
                 {view === "Compare" && (latest
-                  ? <Compare comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
+                  ? <Compare credits={credits} comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
                       first={rows.at(-1).date} go={go} edit={()=>show("filters")}/>
                   : <p>No expenses yet.</p>)}
                 {view === "Analytics" && <div className="gc-tools">
@@ -663,7 +696,7 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
                 </div>}
                 <ReportView active={view==="Analytics"}>
                   {latest ? (
-                    <Analytics
+                    <Analytics credits={matchingCredits(paidBack,analytics)}
                       rows={subset(rows,analytics)}
                       period={analytics.month || analytics.year}
                       range={pagesState.range}
@@ -678,19 +711,19 @@ export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, 
                     <p>No expenses yet.</p>
                   )}
                 </ReportView>
-                {view === "Insights" && <Insights periods={pagesState.Insights} rememberPeriods={v=>rememberPage("Insights",v)} preferred={preferred} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
+                {view === "Insights" && <Insights credits={paidBack} periods={pagesState.Insights} rememberPeriods={v=>rememberPage("Insights",v)} preferred={preferred} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
                 {view === "Recurring" &&
                   (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}
                 {view === "Year recap" &&
                   (latest ? (
-                    <Recap rows={rows} initialYear={pagesState["Year recap"]} rememberYear={v=>rememberPage("Year recap",v)} />
+                    <Recap credits={paidBack} rows={rows} initialYear={pagesState["Year recap"]} rememberYear={v=>rememberPage("Year recap",v)} />
                   ) : (
                     <p>No expenses yet.</p>
                   ))}
                 {view === "Advanced reports" && (
                   <>
                     {tools}
-                    <Reports rows={items} />
+                    <Reports rows={items} credits={periodRows(credits,filters)} />
                   </>
                 )}
                 {view === "Settings" && (

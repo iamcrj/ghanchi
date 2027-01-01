@@ -11,10 +11,10 @@ export default function MonthlyStory({rows,month,go,drill}) {
   const {format,percent,hidden} = useMoney();
   const entries = rows.filter(r=>monthOf(r)===month);
   const total = summarize(entries);
-  const top = field => breakdown(entries.filter(r=>r[field] && r[field]!=="—"),field)[0];
+  const top = field => breakdown(entries.filter(r=>r.paidBack==null && r[field] && r[field]!=="—"),field)[0];
   const category = top("category"), merchant = top("merchant");
   const slides = [
-    [Wallet,"Net spend",format(total.cashNet),total.count+" transactions · "+format(total.spend)+" gross",{}],
+    [Wallet,"Net spend",format(total.cashNet),total.count+" transactions · "+format(total.spend)+" gross"+(total.paidBack?" · "+format(total.paidBack)+" Paid Back":""),{}],
     category && [ShoppingBag,"Top category",category.name,format(category.spend)+" · "+percent(category.spend,total.spend)+" of gross spend",{category:[category.name]}],
     merchant && [Store,"Top merchant",merchant.name,format(merchant.spend)+" across "+merchant.count+(merchant.count===1?" purchase":" purchases"),{merchant:[merchant.name]}],
     total.cashback>0 && [Gift,"Cashback earned",format(total.cashback),percent(total.cashback,total.spend)+" of gross spend",{status:"earned"}],

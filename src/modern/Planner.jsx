@@ -13,7 +13,7 @@ function Recommendations({list,go,filter}) {
   return <section className="gc-box discover">
     <h2><Sparkles/>Historical card rates</h2>
     <small>Cards with at least three purchases rank first. Known merchant bonuses are excluded. Unlisted rates use total recorded cashback. Recent rates cover the last three calendar months of data. Refunds are excluded.</small>
-    {list.map((g,i)=><button key={g.name} className="ds-row" onClick={()=>go("Transactions",{...filter,period:"",payment:[g.name]})}>
+    {list.map((g,i)=><button key={g.name} className="ds-row" onClick={()=>go("Transactions",{...filter,period:"",payment:[g.name],purchaseHistory:true})}>
       <CreditCard/><span>{g.name} {i===0 && g.count>=3 && g.extra>0 && <em>Top estimate</em>}
         <small>{g.count} {g.count===1?"purchase":"purchases"} · {g.count>=10?"Stronger":g.count>=3?"Moderate":"Limited"} history</small>
         <small>All time {percent(g.cashback,g.spend)} · Recent {percent(g.recent.cashback,g.recent.spend)}</small>
@@ -27,7 +27,7 @@ function Recommendations({list,go,filter}) {
   </section>;
 }
 
-export default function Planner({rows,cardDetails,months,go,assistant=false}) {
+export default function Planner({rows,paidBack,cardDetails,months,go,assistant=false}) {
   const [category,choose]=useState("");
   const [sub,setSub]=useState("");
   const [amount,setAmount]=useState("5000");
@@ -48,8 +48,8 @@ export default function Planner({rows,cardDetails,months,go,assistant=false}) {
   const currentSub=subs.includes(sub)?sub:"";
   const matches=scope.filter(r=>!currentSub||r.subType===currentSub);
   const selected=summarize(monthRows(matches,focus));
-  const total=summarize(base);
-  const valid=Number(amount)>0 && Number.isSafeInteger(Math.round(Number(amount)*100));
+  const total=summarize(base,monthRows(paidBack,focus));
+  const valid=/^\d+(\.\d{1,2})?$/.test(amount) && Number(amount)>0 && Number.isSafeInteger(Math.round(Number(amount)*100));
   const list=cardEstimates(matches,cardDirectory(cardDetails),assistant&&valid?Math.round(Number(amount)*100):0,indiaDate(),rows[0].date,rows);
   const best=list.find(g=>g.count>=3&&(assistant?g.extra:g.rate)>0);
   const max=Math.floor(Math.max(0,selected.spend)/100);
@@ -69,7 +69,7 @@ export default function Planner({rows,cardDetails,months,go,assistant=false}) {
         <Choice label="Subcategory" options={[["","All subcategories"],...subs.map(c=>[c,c])]} value={currentSub} change={s=>{setSub(s);setFixed(0)}}/>
         {assistant ? <>
           <label>Purchase amount (₹)<input type="number" min="0.01" step="0.01" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-          {!valid?<small>Enter a positive purchase amount.</small>:best?<div className="ds-hero"><small>Recommended cashback estimate</small>
+          {!valid?<small>Enter a positive amount with up to two decimal places.</small>:best?<div className="ds-hero"><small>Recommended cashback estimate</small>
             <Amount value={best.extra}/>{best.name} · {percent(best.cashback,best.spend)}
           </div>:<small>No positive estimate for this amount. Check the purchase minimum, remaining limit and history of at least three purchases.</small>}
         </>:<>

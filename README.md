@@ -1,6 +1,6 @@
 # GhanChi
 
-Mobile-first, read-only expense dashboard built with React and Vite. Uses INR and shows all dates by default. The month picker updates the summary and list. Search, category and payment filters narrow the list and update its subtotals.
+Mobile-first INR expense dashboard built with React and Vite. Overview opens on the latest year unless a different period is set in Settings. Choose a year or month, then open Filters to select one or more categories, subcategories, merchants and payment sources. The preview shows the matching transaction count and net spend. Clear filters keeps your chosen period.
 
 The dashboard uses the current API fields directly. It adds merchant, subcategory and refund-aware details, with filterable category, subcategory, merchant, payment source and free-text search. It also provides monthly bars, category and subcategory breakdowns, payment rewards, a transaction audit list and transaction detail panels. The default transaction list shows the latest 30 calendar days. Adding a search or filter expands the list to matching history across the complete API response. Aggregates and the Analytics, Cards and More sections always use the complete response.
 
@@ -78,19 +78,25 @@ Each person's data has its own 24-hour cache and permissions. Combined requires 
 
 **Only use data suitable for public viewing.** The static site exposes its API URL to visitors. Anyone with access to the public endpoint can read every returned row. For private expenses use an authenticated backend before connecting real data.
 
-### Existing allExpenses endpoint
+### Expense and configuration endpoints
 
-Set VITE_API_URL in .env and in the GitHub Actions repository variables to the full Apps Script URL ending in `/exec?type=allExpenses`. Restart Vite after editing .env. No script changes are needed for this endpoint.
+Set VITE_API_URL in .env and in the GitHub Actions repository variables to the full Apps Script URL ending in `/exec?type=allExpenses`. Restart Vite after editing .env. The app uses the same deployment for `?type=configs`, preserving other URL parameters.
+
+The first load fetches each profile’s configuration once and stores it separately in localStorage with no expiry. **Settings → Expense data → Refresh configuration** reloads the configuration and expenses for the active profile, or both profiles in Combined. Ordinary refreshes, expense cache expiry, and transaction submissions reuse the saved configuration. Clearing site storage or changing a deployment URL requires a fresh configuration.
+
+The Add and Edit menus use `categories`, `subCategories` and `paymentSources` from this response. Filters use only values in the transactions. Card terms and statement cycles use `cardConfigs`. Permissions come from `dataConfigs`. The API must still enforce permissions on every request, since browser permissions stay cached until manually refreshed.
 
 The dashboard maps notes to description, type to category and source to payment. Empty notes use the category. Dates retain the day shown in the sheet. Totals use the original amounts and show cashback separately.
 
 ### Managing transactions
 
-In **Transactions → Activity**, choose **Add** and use **Add another** to queue purchases. Expand a row and choose **Duplicate transaction** to start an editable purchase dated today in India, with cashback and refunds reset to zero. Review it individually or use **Add another** to build a batch. Expand a row for **Edit** or **Delete**. Submit that edit or confirm that deletion individually, or choose **Add to batch** to keep the row selected while you pick others. Choose **Review batch** to edit any remaining entries or confirm the selection. You can also start with **Select**. Drafts stay in memory until submitted or discarded. Leaving the page can discard them. Review each batch before submitting. Dates are fixed for existing purchases.
+In **Transactions → Activity**, choose **Add** and use **Add another** to queue purchases. Expand a row and choose **Duplicate transaction** to start an editable purchase dated today in India, with cashback and refunds reset to zero. Review it individually or use **Add another** to build a batch. Expand a row for **Edit** or **Delete**. Submit that edit or confirm that deletion individually, or choose **Add to batch** to keep the row selected while you pick others. Choose **Review batch** to edit any remaining entries or confirm the selection. You can also start with **Select**. Drafts stay in memory until submitted or discarded. Leaving the page can discard them. Review each batch before submitting. Dates are fixed for existing purchases. Date, amount, payment source, category and notes are required. Subcategory, merchant, cashback and refunds are optional.
+
+The Submitted checkmark acknowledges the batch while the app saves changes in the background. Keep the tab open until the progress bar disappears. You can navigate between pages and expense views. Open **Needs your attention** for failure details. Review and resubmit only confirmed failures. Pending work and alerts live in memory for the current session.
 
 The full Apps Script deployment must support the following operations on the same endpoint. The optional sample script below only supports reading expenses. A missing configuration leaves the app read-only.
 
-| Query type | Required flag in `configs` | Request |
+| Query type | Required flag in `dataConfigs` | Request |
 | --- | --- | --- |
 | `allExpenses` | `allowGet` | GET |
 | `addExpense` | `allowInsert` | POST an array of new expenses |
@@ -114,7 +120,7 @@ Only numeric 1 enables a write. Each submission sends one JSON array of up to 20
 3. For public data, choose **Deploy → New deployment → Web app**, execute as yourself and allow access to **Anyone**. Authorize and copy the deployed URL ending in /exec.
 4. Copy .env.example to .env and set VITE_API_URL to that URL. Restart Vite.
 
-The dashboard stores the expense response in browser local storage. Page loads reuse it for 24 hours after a successful fetch. The dashboard refresh button bypasses the cache and starts a new 24-hour period on success. A failed refresh leaves the previous cache intact. Clear site data to remove saved expenses from a shared device.
+The dashboard stores the expense response in browser local storage. Page loads reuse it for 24 hours after a successful fetch. The header refresh button and mobile pull-to-refresh share a five-minute cooldown per profile after a successful manual refresh. Combined reuses recently refreshed data and requests only the remaining profile. Settings can refresh at any time. A successful refresh starts a new 24-hour expense cache period. A failed refresh leaves the previous cache intact. Clear site data to remove saved expenses from a shared device.
 
 An existing API may return an array or the following JSON object.
 

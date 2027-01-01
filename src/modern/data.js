@@ -5,7 +5,26 @@ import { dimensions, labelOf } from "../explorer.js";
 export const empty = { month: "", category: "", payment: "", subType: "", merchant: "" };
 export const keys = Object.keys(dimensions);
 export function subset(rows, filters) {
-  return rows.filter((r) => keys.every((k) => !filters[k] || (r[k] || "Unspecified") === filters[k]));
+  const selected = selectedValues(filters);
+  return rows.filter(r => keys.every(k => !selected[k].length || selected[k].includes(labelOf(r,k))));
+}
+
+export function matchingCredits(credits, filters) {
+  const selected = selectedValues(filters);
+  if (selected.payment.length || selected.merchant.length) return [];
+  return subset(credits, filters);
+}
+
+export function selectedValues(filters) {
+  return Object.fromEntries(keys.map(k => {
+    const value=filters[k];
+    return [k, Array.isArray(value) ? value : value ? [value==="—" ? "Unspecified" : value] : []];
+  }));
+}
+
+// Keep single-value report filters compatible with older links and empty selections falsy.
+export function withSelections(filters, selected) {
+  return {...filters,...Object.fromEntries(keys.map(k=>[k,selected[k].length>1 ? selected[k] : selected[k][0] || ""]))};
 }
 export function overviewFilters(rows, filters) {
   return { ...filters, year: filters.month.slice(0, 4) || (filters.year ?? rows[0]?.date.slice(0, 4) ?? "") };
@@ -38,7 +57,7 @@ export function changeFilter(filters, key, value) {
 export function ledgerFilters(filters, extra = {}) {
   return {
     period: filters.month,
-    ...Object.fromEntries(keys.map((k) => [k, filters[k] ? [labelOf(filters, k)] : []])),
+    ...selectedValues(filters),
     ...extra,
     ...(filters.year && !filters.month && !extra.period
       ? {start: extra.start || filters.year + "-01-01", end: extra.end || filters.year + "-12-31"}

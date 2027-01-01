@@ -1,4 +1,4 @@
-import { breakdown, monthly, summarize, transaction } from "./analytics.js";
+import { reportRows, breakdown, monthly, summarize, transaction } from "./analytics.js";
 import { calendar } from "./reports.js";
 
 // Compare only dates within both years' recorded ranges, skipping months
@@ -20,9 +20,9 @@ export function annualComparison(rows, year) {
   return { current:sum(a), prior:sum(b), start, end, months:[...shared].sort() };
 }
 
-export function annualStats(entries) {
-  const totals = summarize(entries);
-  const months = monthly(entries);
+export function annualStats(entries,credits=[]) {
+  const totals = summarize(entries,credits);
+  const months = monthly(reportRows(entries,credits));
   const first = entries.at(-1).date, last = entries[0].date;
   const days = calendar(entries, first, last);
   const purchases = entries.map(transaction);

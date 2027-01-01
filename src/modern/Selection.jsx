@@ -1,3 +1,4 @@
+import { toPaise } from "../analytics.js";
 import { BatchActions } from "../ExpenseBatch";
 import { useState } from "react";
 import { ListChecks, X } from "lucide-react";
@@ -31,7 +32,7 @@ export default function Selection({rows,toggle,clear,manager}) {
         toggle(row);
       }}>
         <span>{row.merchant||row.description}<small>{row.date} · {row.payment}</small></span>
-        <b>{format(Math.round(row.amount*100))}</b><X size={16} aria-label="Remove"/>
+        <b>{format(toPaise(row.amount))}</b><X size={16} aria-label="Remove"/>
       </button>}</PreviewList>
     </Sheet>}
   </div>;

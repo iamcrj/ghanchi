@@ -5,7 +5,7 @@ const fields = ["date","merchant","notes","category","subType","payment","spend"
 const amounts = ["spend","cashback","refunds","cashNet"];
 
 // Never infer an edit from a row position or an ambiguous ID.
-export function refreshChanges(before, after) {
+export function refreshChanges(before, after, oldCredits=[], newCredits=[]) {
   const unreliable = new Set();
   function index(rows) {
     const map = new Map();
@@ -29,9 +29,11 @@ export function refreshChanges(before, after) {
   for (const row of before) {
     if (!unreliable.has(row.txnId) && !current.has(row.txnId)) removed.push(row);
   }
-  const previous=summarize(before), next=summarize(after);
+  const previous=summarize(before,oldCredits), next=summarize(after,newCredits);
   const delta=Object.fromEntries(amounts.map(k=>[k,next[k]-previous[k]]));
-  return {added,removed,edited,delta,unreliable:unreliable.size>0,count:added.length+removed.length+edited.length};
+  const creditsChanged=JSON.stringify(oldCredits)!==JSON.stringify(newCredits);
+  if (creditsChanged) delta.paidBack=(next.paidBack||0)-(previous.paidBack||0);
+  return {added,removed,edited,delta,unreliable:unreliable.size>0,count:added.length+removed.length+edited.length+Number(creditsChanged)};
 }
 
 function buckets(rows, key) {

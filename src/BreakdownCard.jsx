@@ -36,6 +36,7 @@ export function BreakdownCard({ icon, title, groups, total, metric = "spend", on
                 {format(group.spend)} · {percent(group.spend, total)}
               </small>
             )}
+            {group.paidBack > 0 && <small>Paid Back {format(group.paidBack)} · Net {format(group.cashNet)}</small>}
           </div>
           {metric === "cashback" && (
             <dl className="source-rewards">

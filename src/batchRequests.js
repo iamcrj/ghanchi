@@ -1,5 +1,3 @@
-import { validateExpenses } from "./validation.js";
-
 export const limit = 200;
 export const permissions = {add:"allowInsert",edit:"allowEdit",delete:"allowDelete"};
 export const labels = {category:"Category",subType:"Subcategory",payment:"Payment source",merchant:"Merchant",
@@ -47,7 +45,7 @@ export function changedFields({original,values}) {
   return Object.keys(labels).filter(k=>!before || before[k]!==current[k]);
 }
 
-export function problem(values) {
+export function problem(values, configs, original) {
   const row=normalized(values);
   if (!/^\d{4}-\d\d-\d\d$/.test(row.date) || !Number.isFinite(Date.parse(row.date)) ||
       new Date(row.date).toISOString().slice(0,10)!==row.date) return "Choose a valid date.";
@@ -56,8 +54,10 @@ export function problem(values) {
         !Number.isFinite(row[k]))) return "Enter a non-negative number for "+labels[k].toLowerCase()+".";
   }
   if (row.merchant.includes("|")) return "Remove the | character from the merchant name.";
-  const issues=validateExpenses([row])[0]?.issues || [];
-  return issues.find(i=>!i.warning || i.key==="source")?.message;
+  if (!row.payment || row.payment==="—") return "Choose a payment source.";
+  if (!row.category || (configs && !configs.categories.includes(row.category) && row.category!==original?.category)) return "Choose a category.";
+  if (!row.notes) return "Enter notes for this transaction.";
+  if (row.subType && configs && !configs.subCategories.includes(row.subType) && row.subType!==original?.subType) return "Choose a subcategory or leave it blank.";
 }
 
 export function payload(action, item) {
@@ -68,8 +68,7 @@ export function payload(action, item) {
   const names={category:"type",payment:"source"};
   for (const field of changedFields(item)) {
     if (field==="merchant" || field==="notes") {
-      // Explicit separator also prevents a notes-only value becoming a merchant.
-      data.notes = row.merchant || row.notes ? (row.merchant+" | "+row.notes).trim() : "";
+      data.notes = [row.merchant, row.notes].filter(Boolean).join("|");
     } else data[names[field] || field]=row[field];
   }
   return data;

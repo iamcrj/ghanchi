@@ -135,12 +135,12 @@ const count = (n,unit="transaction") => n+" "+unit+(n===1?"":"s");
 const signed = (n,format) => (n>0 ? "+" : "") + format(n);
 const average = totals => totals.count ? Math.round(totals.spend/totals.count) : 0;
 
-function Changes({rows,month,latest,openMerchant}) {
+function Changes({rows,credits,month,latest,openMerchant}) {
   const [choice,setChoice] = useState("");
   const categories = unique(rows.map(r=>r.category));
   const category = categories.includes(choice) ? choice : "";
   const {format,hidden} = useMoney();
-  const {previous,days,now,then,effects,groups,newcomers,singles,recurring} = comparison(rows,month,latest,category);
+  const {previous,days,now,then,effects,groups,newcomers,singles,recurring} = comparison(rows,month,latest,category,credits);
   const delta = now.cashNet-then.cashNet;
   const hasPrior = rows.some(r => monthOf(r)===previous);
   const money = value => hidden ? format(value) : signed(value,format);
@@ -157,6 +157,7 @@ function Changes({rows,month,latest,openMerchant}) {
           <Bars signed items={[
             ["Purchase frequency",effects.frequency],["Average purchase size",effects.average],
             ["Cashback impact",effects.cashback],["Refund impact",effects.refunds],
+            ...(effects.paidBack ? [["Paid Back impact",effects.paidBack]] : []),
           ]}/>
           <p>Frequency uses the previous average purchase. The remaining gross change comes from purchase size. More cashback or refunds reduce net spend.</p>
         </Panel>
@@ -392,7 +393,7 @@ function Priorities({rows,month,months,openTransactions}) {
   </>;
 }
 
-export default function SpendingInsights({rows,months,go,initialMerchant,rememberMerchant,periods,rememberPeriods,preferred,openTransactions = filters=>go("Transactions",filters)}) {
+export default function SpendingInsights({rows,credits,months,go,initialMerchant,rememberMerchant,periods,rememberPeriods,preferred,openTransactions = filters=>go("Transactions",filters)}) {
   const [local,save]=useState({});
   const state=periods || local;
   const update=patch=>(rememberPeriods || save)({...state,...patch});
@@ -415,7 +416,7 @@ export default function SpendingInsights({rows,months,go,initialMerchant,remembe
     </div>
     {go&&tab==="Changes"&&<Pulse rows={rows} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
     {go&&tab==="Changes"&&<Feed rows={rows} month={month} latest={rows[0].date} go={go}/>}
-    {tab==="Changes" && <Changes rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
+    {tab==="Changes" && <Changes credits={credits} rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
     {tab==="Merchants" && <Merchants key={month} period={month} go={go} rows={entries} selected={merchant} choose={openMerchant}/>}
     {tab==="Habits" && month.length!==7 && <AnnualHabits rows={rows} period={month} choose={openMerchant}/>}
     {tab==="Habits" && month.length===7 && <Habits choose={openMerchant} rows={rows} latest={rows[0]} month={month}/>}

@@ -65,7 +65,7 @@ export function intelligence(rows,month,last) {
   const limit=Math.min(elapsed,daysIn(previous));
   const periods=Array.from({length:4},(_,i)=>monthRows(rows,shiftMonth(month,-i))
     .filter(r=>Number(r.date.slice(8))<=Math.min(limit,daysIn(shiftMonth(month,-i)))));
-  const [now,before]=periods.map(summarize);
+  const [now,before]=periods.map(entries=>summarize(entries));
   const entries=monthRows(rows,month);
   const total=summarize(entries);
   const growth=breakdown(periods[0],"category").find(g=>{

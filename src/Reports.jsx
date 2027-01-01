@@ -4,7 +4,7 @@ import { RewardLink, RewardsAnalytics } from "./RewardViews";
 import { TransactionReturns } from "./TransactionReturns";
 import {SelectField} from "./modern/Controls"
 import { useState } from "react";
-import { breakdown, monthly, summarize, transaction } from "./analytics.js";
+import { reportRows, breakdown, monthly, summarize, transaction } from "./analytics.js";
 import { daysIn, monthLabel, pad } from "./reports.js";
 import { between, comparisonWindows, dailyStats, merchantGroups, reportPeriod, spendingChanges } from "./insightStats.js";
 import { useMoney } from "./preferences.js";
@@ -61,20 +61,20 @@ function Entries({rows}) {
   </div>;
 }
 
-function Summary({entries,days}) {
+function Summary({entries,days,credits}) {
   const {format,percent} = useMoney();
-  const totals = summarize(entries);
+  const totals = summarize(entries,credits);
   return <div className="an-summary">
     {[
       ["Gross spend",format(totals.spend),count(totals.count)],
-      ["Net spend",format(totals.cashNet),format(totals.refunds) + " refunded"],
+      ["Net spend",format(totals.cashNet),format(totals.refunds) + " refunded" + (totals.paidBack ? " · "+format(totals.paidBack)+" Paid Back" : "")],
       ["Cashback",format(totals.cashback),percent(totals.cashback,totals.spend) + " effective rate"],
       ["Daily average",format(Math.round(totals.spend / days)),days + (days === 1 ? " calendar day" : " calendar days")],
     ].map(([label,value,note]) => label==="Cashback"?<div key={label}><RewardLink title={label} rows={entries} initial="earned"><span>{label}<strong>{value}</strong></span></RewardLink><span>{note}</span></div>:<div key={label}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
   </div>;
 }
 
-function PeriodChange({rows,window,allTime,annual=false}) {
+function PeriodChange({rows,credits=[],window,allTime,annual=false}) {
   const {format,percent} = useMoney();
   const [field,setField] = useState("category");
   const [full,setFull] = useState(false);
@@ -83,7 +83,7 @@ function PeriodChange({rows,window,allTime,annual=false}) {
   if (!available || !prior.length || !current.length) return <Panel title="Period comparison" icon="Compare">
     <p>There isn’t enough matching history to compare these dates. Try a different period or clear the filters.</p>
   </Panel>;
-  const after = summarize(current), before = summarize(prior);
+  const after = summarize(current,between(credits,start,end)), before = summarize(prior,between(credits,previousStart,previousEnd));
   const subscriptions = list=>list.filter(r=>r.category==="Subscriptions").map(r=>({...r,service:r.merchant||r.subType}));
   const changes = field==="subscriptions" ? spendingChanges(subscriptions(current),subscriptions(prior),"service") : spendingChanges(current,prior,field);
   const show = (key,value) => key === "count" ? value : format(value);
@@ -262,9 +262,9 @@ function Records({entries,days}) {
   </Panel>;
 }
 
-function YearTrends({entries,year}) {
+function YearTrends({entries,credits,year}) {
   const {format} = useMoney();
-  const months = monthly(entries);
+  const months = monthly(reportRows(entries,credits));
   const sorted = [...months].sort((a,b)=>b.spend-a.spend);
   return <div className="yr">
     <MonthlyChart months={months} year={year}/>
@@ -300,7 +300,7 @@ function DailyTrend({days}) {
   </Panel>;
 }
 
-export function Analytics({rows,period,filters,clear,first,last,modern,range,setRange}) {
+export function Analytics({rows,credits=[],period,filters,clear,first,last,modern,range,setRange}) {
   const [view,setView] = useState("Insights");
   const [local,save] = useState(null);
   const mode = (range || local)?.mode || "";
@@ -309,6 +309,7 @@ export function Analytics({rows,period,filters,clear,first,last,modern,range,set
   const [start,end] = reportPeriod(selected,first,last,custom);
   const valid = start && end && start >= first && end <= last && start <= end;
   const entries = valid ? between(rows,start,end) : [];
+  const payments = valid ? between(credits,start,end) : [];
   const days = entries.length ? dailyStats(entries,start,end) : null;
   const yearly = !mode && period?.length===4;
   const monthlyView = !mode && period?.length===7;
@@ -328,12 +329,12 @@ export function Analytics({rows,period,filters,clear,first,last,modern,range,set
     {!valid ? <p role="alert">Choose a start and end date between {date(first)} and {date(last)}, in order.</p> :
       !days ? <p>No transactions match this period and filters.</p> : <>
         <div className="an-dates">{date(start)} – {date(end)}</div>
-        {view==="Rewards"?<RewardsAnalytics rows={entries} history={rows} end={end}/>:<Summary entries={entries} days={days.days.length}/>}
+        {view==="Rewards"?<RewardsAnalytics rows={entries} history={rows} end={end}/>:<Summary credits={payments} entries={entries} days={days.days.length}/>}
         {view === "Insights" && <>
-          {yearly && <YearTrends key={period} entries={entries} year={period}/>}
+          {yearly && <YearTrends credits={payments} key={period} entries={entries} year={period}/>}
           {monthlyView && <DailyTrend days={days.days}/>}
-          {!yearly && <PeriodChange rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>}
-          {prior && <PeriodChange annual rows={rows} window={prior}/>}
+          {!yearly && <PeriodChange credits={credits} rows={rows} window={comparisonWindows(selected,start,end,first)} allTime={!selected}/>}
+          {prior && <PeriodChange credits={credits} annual rows={rows} window={prior}/>}
           {yearly && !prior && <p>Year-over-year comparison needs history from the start of the same period last year.</p>}
           <Patterns days={days} entries={entries}/>
         </>}

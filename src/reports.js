@@ -65,7 +65,7 @@ export function paymentPatterns(rows, asOf) {
   const groups = new Map();
   for (const row of rows) {
     if (!row.amount || row.date > asOf) continue;
-    const key = JSON.stringify([row.category, row.description.toLowerCase()]);
+    const key = JSON.stringify([row.owner, row.category, row.description.toLowerCase()]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }
@@ -97,7 +97,7 @@ export function paymentPatterns(rows, asOf) {
     for (let cursor = firstMonth; cursor <= end; cursor = shiftMonth(cursor, 1)) {
       if (!history.some(row => monthOf(row) === cursor)) missingMonths.push(cursor);
     }
-    const bill = { name: last.description, category: last.category, amount, change: amount - prior, history, missingMonths };
+    const bill = { name: last.owner ? last.description+" · "+last.owner : last.description, category: last.category, amount, change: amount - prior, history, missingMonths };
     if (scheduled) {
       active.push({ ...bill, fixed: recent.every(row => transaction(row).spend === amount),
         due: next + "-" + pad(Math.min(typicalDay, daysIn(next))) });

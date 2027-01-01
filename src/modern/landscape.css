@@ -1530,3 +1530,43 @@
 @media (max-width: 370px), (min-width: 761px) and (max-width: 900px) {
   .gc .gc-head .gc-toolbar .filter-label {display:none}
 }
+
+.gc .totals-row:has([data-metric="paidBack"]) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gc .totals-row [data-metric="paidBack"] i {
+  background: #d7f4eb;
+  color: #11664e;
+}
+.gc .totals-row:has([data-metric="paidBack"]) button {
+  padding-inline: clamp(10px, 1.2vw, 20px);
+  column-gap: 8px;
+}
+@media (max-width: 1250px) {
+  .gc .totals-row:has([data-metric="paidBack"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .gc .totals-row:has([data-metric="paidBack"]) button {
+    padding: 14px;
+    align-items: center;
+  }
+  .gc .totals-row:has([data-metric="paidBack"]) button:nth-child(odd) {
+    border-left: 0;
+  }
+  .gc .totals-row:has([data-metric="paidBack"]) button:nth-child(n+3) {
+    border-top: 1px solid var(--r-rule);
+  }
+}
+@media (max-width: 600px) {
+  .gc .totals-row:has([data-metric="paidBack"]) button {
+    grid-template-columns: auto minmax(0,1fr);
+    gap: 5px;
+    padding: 12px;
+  }
+  .gc .totals-row:has([data-metric="paidBack"]) i { display: grid; }
+  .gc .totals-row:has([data-metric="paidBack"]) b {
+    grid-area: 2/1/3/3;
+    font-size: clamp(14px, 4vw, 18px);
+  }
+}

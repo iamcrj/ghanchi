@@ -7,7 +7,7 @@ import { cardDirectory } from "../cardDetails";
 import { monthGrid, timeline, indiaDate } from "./discovery";
 import { Choice, Sheet, Swipe } from "./Controls";
 import TransactionIcon from "../TransactionIcon";
-import { transaction } from "../analytics";
+import { reportRows, transaction } from "../analytics";
 
 const metrics={spend:"Gross",cashNet:"Net",cashback:"Cashback"};
 const icons={Records:Trophy,Merchants:Store,Sources:CreditCard,Milestones:Flag};
@@ -33,13 +33,13 @@ function HistoryList({rows,go}) {
   </section>;
 }
 
-export function MonthMap({rows,first,last,initial,cards,go,merchant,remember}) {
+export function MonthMap({rows,paidBack,first,last,initial,cards,go,merchant,remember}) {
   const [month,choose]=useState(initial);
   function set(value){choose(value);remember?.(value)}
   const [selected,select]=useState("");
   const [metric,measure]=useState("spend");
   const {format,hidden}=useMoney();
-  const grid=monthGrid(rows,month,first,last,cards);
+  const grid=monthGrid(reportRows(rows,paidBack),month,first,last,cards);
   const max=Math.max(1,...grid.days.map(d=>Math.abs(d[metric]||0)));
   const start=first.slice(0,7), end=merchant?last.slice(0,7):[last.slice(0,7),shiftMonth(indiaDate().slice(0,7),1)].sort().at(-1);
   const months=[];
@@ -67,7 +67,7 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant,remember}) {
         const v=d[metric]||0;
         const level=hidden||!v?0:Math.ceil(4*Math.sqrt(Math.abs(v)/max));
         return <button key={d.date} style={i===0?{gridColumnStart:grid.offset+1}:undefined}
-          data-heat={level} disabled={!d.covered&&!d.cards.length}
+          data-heat={level} disabled={!d.covered&&!d.cards.length&&!d.paidBack}
           aria-label={d.date+" · "+format(v)+(d.cards.length?" · Statements "+d.cards.join(", "):"")}
           onClick={()=>select(d.date)}>{i+1}
           {!!d.cards.length && <i/>}
@@ -82,8 +82,9 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant,remember}) {
     {!merchant && <small>Counts cover {first} through {last}. Days without recorded spend count as no-spend days.</small>}
     {day && <Sheet title={selected} close={()=>select("")}>
       <div className="discover">
+        {!!day.paidBack && <div className="ds-tile">Paid Back · {format(day.paidBack)}</div>}
         {day.cards.map(name=><div className="ds-tile" key={name}>{name} · Statement closes</div>)}
-        {!!day.count && <div className="ds-kpis">{Object.entries(metrics).map(([k,v])=><span key={k}>{v}<b>{format(day[k])}</b></span>)}</div>}
+        {(!!day.count || !!day.paidBack) && <div className="ds-kpis">{Object.entries(metrics).map(([k,v])=><span key={k}>{v}<b>{format(day[k])}</b></span>)}</div>}
         {matches.slice(0,6).map((r,i)=><div key={i} className="ds-row"><TransactionIcon row={r}/><span>{r.merchant||r.description}<small>{r.payment}</small></span><b>{format(transaction(r).spend)}</b></div>)}
         {matches.length?<button className="ds-action" onClick={()=>jump(selected)}>View transactions <ArrowUpRight/></button>:<small>No recorded transactions</small>}
       </div>
@@ -91,11 +92,11 @@ export function MonthMap({rows,first,last,initial,cards,go,merchant,remember}) {
   </section>;
 }
 
-export default function Calendar({rows,cardDetails,go,initial,remember}) {
+export default function Calendar({rows,paidBack,cardDetails,go,initial,remember}) {
   const [history,set]=useState(false);
   if(!rows.length) return <p>No transactions yet.</p>;
   return <>
     <div className="ds-switch"><button aria-pressed={!history} onClick={()=>set(false)}><CalendarDays/>Calendar</button><button aria-pressed={history} onClick={()=>set(true)}><History/>Timeline</button></div>
-    {history?<HistoryList {...{rows,go}}/>:<MonthMap remember={remember} rows={rows} first={rows.at(-1).date} last={rows[0].date} initial={initial||rows[0].date.slice(0,7)} cards={cardDirectory(cardDetails)} go={go}/>}
+    {history?<HistoryList {...{rows,go}}/>:<MonthMap paidBack={paidBack} remember={remember} rows={rows} first={rows.at(-1).date} last={rows[0].date} initial={initial||rows[0].date.slice(0,7)} cards={cardDirectory(cardDetails)} go={go}/>}
   </>;
 }

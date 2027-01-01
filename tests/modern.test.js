@@ -13,6 +13,8 @@ import {
   empty,
   recent,
   subset,
+  selectedValues,
+  withSelections,
 } from "../src/modern/data.js";
 import { initial, matchingTransactions } from "../src/explorer.js";
 
@@ -112,4 +114,24 @@ test("Overview recaps the previous calendar month and drills across the year bou
   const filters = ledgerFilters({...empty, year:"2027", merchant:"Cafe"}, {period});
   const december = {...rows[1], date:"2026-12-31"};
   assert.deepEqual(matchingTransactions([{...december,date:latest}, december], filters), [december]);
+});
+
+test("Overview multi-select keeps the same rows in totals and Activity",()=>{
+  const period={...empty,year:"2026",month:"2026-02"};
+  const selected={...selectedValues(period),category:["Food","Shopping"],merchant:["Cafe","Store"]};
+  const filters=withSelections(period,selected);
+  const expected=rows.slice(2);
+  assert.deepEqual(periodRows(subset(rows,filters),filters),expected);
+  assert.deepEqual(matchingTransactions(rows,ledgerFilters(filters)),expected);
+  const narrowed=withSelections(filters,{...selected,category:["Food"]});
+  assert.deepEqual(periodRows(subset(rows,narrowed),narrowed),[rows[4]]);
+  assert.deepEqual(withSelections(narrowed,selectedValues(empty)),period);
+  assert.deepEqual(matchingTransactions(rows,ledgerFilters(filters,{category:["Food"]})),[rows[4]]);
+});
+
+test("Overview includes missing payment sources under Unspecified in Activity",()=>{
+  const history=[{...rows[0],payment:"—"}, {...rows[1],payment:"Card"}];
+  const filters={...empty,payment:"Unspecified"};
+  assert.deepEqual(subset(history,filters),[history[0]]);
+  assert.deepEqual(matchingTransactions(history,ledgerFilters(filters)),[history[0]]);
 });

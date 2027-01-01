@@ -1,0 +1,12 @@
+.gc .pb-page {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.gc .pb-controls,.gc .pb-total,.gc .pb-entry {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gc .pb-controls {justify-content:space-between}
+.gc .pb-controls .gc-choice {max-width:100%}
+.gc .pb-total {width:100%;border-radius:16px;padding:14px 16px;background:var(--r-soft);color:var(--r-purple);font-weight:600}
+.gc .pb-total span {margin-left:auto}
+.gc .pb-total {margin:18px 0 12px}
+.gc .pb-total strong {font-size:clamp(21px,4vw,30px);letter-spacing:-.04em}
+.gc .pb-page small,.gc .pb-total span {color:var(--r-muted);font-size:13px;line-height:1.55}
+.gc .pb-entry {border-top:1px solid var(--r-rule);margin-top:16px;padding-top:16px;font-size:14px;justify-content:space-between}
+.gc .pb-entry div {display:grid;gap:4px;flex:1 1 145px;overflow-wrap:anywhere}
+.gc .pb-entry strong {color:var(--r-purple);margin-left:auto}

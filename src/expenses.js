@@ -1,3 +1,5 @@
+import { toPaise } from "./analytics.js";
+import { loadConfiguration } from "./expenseConfig.js";
 import { allocateRewards, cardDirectory } from "./cardDetails.js";
 function expenseUrl(value) {
   const url = value?.trim();
@@ -57,6 +59,33 @@ const cacheKeyFor = person => "ghanchi:expenses:v1" + (person === "Chirag" ? "" 
 const cacheTtl = 24 * 60 * 60 * 1000;
 const people = view => view === "Combined" ? Object.keys(endpoints) : [view];
 
+const refreshInterval = 5 * 60 * 1000;
+const refreshFallback = new Map();
+const refreshKey = person => "ghanchi:lastRefresh:v1:" + person;
+
+function recordRefresh(person, url, savedAt) {
+  const key = refreshKey(person);
+  const value = {url, savedAt};
+  try {
+    localStorage.setItem(key,JSON.stringify(value));
+    refreshFallback.delete(key);
+  } catch { refreshFallback.set(key,value); }
+}
+
+// Only successful user-initiated refreshes count. An initial load or write sync
+// must not consume the first refresh, and Combined must respect each source.
+export function refreshTargets(view, urls=endpoints, unrestricted=false) {
+  if (unrestricted) return people(view);
+  const now = Date.now();
+  return people(view).filter(person=>{
+    const key = refreshKey(person);
+    let entry = refreshFallback.get(key);
+    try { entry ??= JSON.parse(localStorage.getItem(key)); } catch { /* No saved timestamp */ }
+    const age = now - entry?.savedAt;
+    return !entry || entry.url !== urls[person] || !(age >= 0 && age < refreshInterval);
+  });
+}
+
 export function cacheStatus(view) {
   try {
     const times = people(view).map(person => {
@@ -73,13 +102,13 @@ export function clearExpenseCache(view = "Combined") {
   for (const person of people(view)) localStorage.removeItem(cacheKeyFor(person));
 }
 
-function readCache(cacheKey, apiUrl) {
+function readCache(cacheKey, apiUrl, configuration) {
   try {
     const entry = JSON.parse(localStorage.getItem(cacheKey));
     if (entry?.url !== apiUrl || !Number.isFinite(entry.savedAt)) return null;
     const age = Date.now() - entry.savedAt;
-    if (age >= 0 && age < cacheTtl && entry.hasPermissionsSchema)
-      return { rows: parseExpenses(entry.data), savedAt: entry.savedAt, metadata: metadataFrom(entry.data) };
+    if (age >= 0 && age < cacheTtl)
+      return prepare(entry.data,entry.savedAt,configuration);
     localStorage.removeItem(cacheKey);
   } catch {
     // Storage may be blocked or the saved data may be malformed.
@@ -87,75 +116,97 @@ function readCache(cacheKey, apiUrl) {
   return null;
 }
 
-export async function loadExpenses(signal, { view = "Chirag", forceRefresh = false } = {}, urls = endpoints) {
+export async function loadExpenses(signal, { view = "Chirag", forceRefresh = false, refreshConfig = false, manualTargets } = {}, urls = endpoints) {
   if (!available(view, urls)) throw new Error("This expense view needs a separate API URL.");
   const sources = people(view);
   const results = await Promise.allSettled(sources.map(person =>
-    loadPerson(person, urls[person], signal, forceRefresh)));
+    loadPerson(person, urls[person], signal, forceRefresh, refreshConfig, manualTargets?.includes(person))));
   signal?.throwIfAborted();
   // Never show a partial household total, even if one source was cached.
   const failure = results.find(r => r.reason?.denied) || results.find(r => r.status === "rejected");
   if (failure) throw failure.reason;
   if (view !== "Combined") return results[0].value;
-  const rows = [], cardDetails = [];
+  const rows = [], cardDetails = [], paidBack = [];
   results.forEach(({value}, i) => {
     const owner = sources[i];
+    for (const entry of value.paidBack) paidBack.push({...entry,owner});
     const label = name => String(name).trim() + " · " + owner;
     // Rewards are already allocated within each person's statement cycles.
-    for (const row of value.rows) rows.push({...row, owner, payment:label(row.payment), txnId:row.txnId + ":" + owner});
+    for (const row of value.rows) {
+      const combined = {...row, owner, sourceName:row.payment, payment:label(row.payment), txnId:row.txnId + ":" + owner};
+      if (row.reward) {
+        const {card} = row.reward;
+        combined.reward = {...row.reward, card:{...card,name:label(card.name)}};
+      }
+      rows.push(combined);
+    }
     const cards = value.metadata?.cardDetails;
     if (Array.isArray(cards)) for (const card of cards) {
       if (card?.name) cardDetails.push({...card, name:label(card.name)});
     }
   });
   rows.sort((a,b) => b.date.localeCompare(a.date));
-  return { rows, savedAt:Math.min(...results.map(r => r.value.savedAt)),
-    metadata:{count:rows.length, cardDetails, configs:{allowGet:1, allowInsert:0, allowEdit:0, allowDelete:0}} };
+  return { rows, paidBack:paidBack.sort((a,b)=>b.date.localeCompare(a.date)), savedAt:Math.min(...results.map(r => r.value.savedAt)),
+    metadata:{count:rows.length, cardDetails, configSavedAt:Math.min(...results.map(r=>r.value.metadata.configSavedAt)), configs:{allowGet:1, allowInsert:0, allowEdit:0, allowDelete:0}} };
 }
 
-async function loadPerson(person, apiUrl, signal, forceRefresh) {
+async function loadPerson(person, apiUrl, signal, forceRefresh, refreshConfig, manual) {
   const cacheKey = cacheKeyFor(person);
-  if (!apiUrl) return { rows: parseExpenses(sample), savedAt: null, metadata: null };
-  if (!forceRefresh) {
-    const cached = readCache(cacheKey, apiUrl);
-    if (cached) return cached;
-  }
-  const response = await fetch(apiUrl, { signal, cache: "no-store" });
-  if (!response.ok) throw new Error("Could not reach the expense sheet.");
-  const data = await response.json();
-  signal?.throwIfAborted();
-  let expenses;
-  try { expenses = parseExpenses(data); }
-  catch (error) {
+  if (!apiUrl) return { rows: parseExpenses(sample), paidBack:[], savedAt: null, metadata: null };
+  try {
+    const configuration=await loadConfiguration(person,apiUrl,refreshConfig);
+    signal?.throwIfAborted();
+    if (configuration.data.dataConfigs.allowGet !== 1) {
+      throw Object.assign(new Error("Viewing expenses is not permitted."), {denied:true});
+    }
+    if (!forceRefresh && !refreshConfig && !manual) {
+      const cached = readCache(cacheKey, apiUrl, configuration);
+      if (cached) return cached;
+    }
+    const response = await fetch(apiUrl, { signal, cache: "no-store" });
+    if (!response.ok) throw new Error("Could not reach the expense sheet.");
+    const data = await response.json();
+    signal?.throwIfAborted();
+    const savedAt = Date.now();
+    const result=prepare(data,savedAt,configuration);
+    if (manual) recordRefresh(person,apiUrl,savedAt);
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({url:apiUrl,savedAt,data}));
+    } catch { /* Storage unavailable */ }
+    return result;
+  } catch (error) {
     if (error.denied) {
       try { clearExpenseCache(person); } catch { /* Storage unavailable */ }
     }
     throw error;
   }
-  const savedAt = Date.now();
-  try {
-    localStorage.setItem(
-      cacheKey,
-      JSON.stringify({ url: apiUrl, savedAt, data, hasPermissionsSchema:true }),
-    );
-  } catch {
-    // Keep the dashboard usable when storage is blocked or full.
-  }
-  return { rows: expenses, savedAt, metadata: metadataFrom(data) };
 }
 
-function metadataFrom(data) {
-  return Array.isArray(data) ? null : {
-    success: data?.success,
-    count: data?.count,
-    updatedAt: data?.updatedAt,
-    configs: data?.configs,
-    cardDetails: data?.cardDetails,
-  };
+function prepare(data,savedAt,configuration) {
+  const {dataConfigs,cardConfigs,categories,subCategories,paymentSources}=configuration.data;
+  const rows=parseExpenses(data,cardConfigs);
+  return {rows,paidBack:parsePaidBack(data?.moneybacks),savedAt,metadata:{
+    count:rows.length, updatedAt:data?.updatedAt, configSavedAt:configuration.savedAt,
+    configs:{...dataConfigs,categories,subCategories,paymentSources}, cardDetails:cardConfigs,
+  }};
 }
 
-function parseExpenses(data) {
-  if (data?.code==="OPERATION_NOT_PERMITTED" || data?.configs?.allowGet===0) {
+export function parsePaidBack(records = []) {
+  if (!Array.isArray(records)) throw new Error("Check the Paid Back response.");
+  return records.map((record,index)=>{
+    const date=sheetDate(record?.date);
+    const paidBack=toPaise(record?.amount);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0,10)!==date || !Number.isSafeInteger(paidBack) ||
+        paidBack<0 || !["number","string"].includes(typeof record.amount) || !String(record.amount).trim())
+      throw new Error("Invalid date or amount in Paid Back entry "+(index+1)+".");
+    return {date,paidBack,category:String(record.type ?? "").trim() || "Other",
+      subType:String(record.subType ?? "").trim(), notes:String(record.notes ?? "").trim()};
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function parseExpenses(data,cardConfigs) {
+  if (data?.code==="OPERATION_NOT_PERMITTED") {
     throw Object.assign(new Error("Viewing expenses is not permitted."), {denied:true});
   }
   if (data?.success === false)
@@ -170,7 +221,7 @@ function parseExpenses(data) {
       const merchant = String(row?.merchant || "").trim();
       const notes = String(row?.notes || row?.description || "").trim();
       const description = notes || merchant || subType || category;
-      const payment = String(row?.source || row?.payment || "—");
+      const payment = String(row?.source || row?.payment || "").trim() || "—";
       const { amount } = row ?? {};
       const cashback = Number(row?.cashback ?? 0);
       const refunds = Number(row?.refunds ?? row?.refund ?? 0);
@@ -191,5 +242,5 @@ function parseExpenses(data) {
       return { date, description, notes, merchant, subType, amount, category, payment, cashback, refunds, txnId };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
-  return allocateRewards(parsed, cardDirectory(data?.cardDetails));
+  return allocateRewards(parsed, cardDirectory(cardConfigs));
 }

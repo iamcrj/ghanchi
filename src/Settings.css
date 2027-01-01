@@ -110,3 +110,5 @@
   .prefs dd { margin-left:auto }
   .redesign-more-panel:has(.prefs) .redesign-subtabs button { padding-inline:4px }
 }
+.prefs .pref-config {margin-top:22px;padding-top:18px;border-top:1px solid var(--r-rule);display:grid;gap:7px}
+.prefs .pref-config button {margin-top:7px;min-height:46px;white-space:normal;color:var(--r-purple);background:var(--r-soft);border:none}

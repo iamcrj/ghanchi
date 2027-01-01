@@ -1,4 +1,4 @@
-import { summarize, transaction } from "./analytics.js";
+import { toPaise, summarize, transaction } from "./analytics.js";
 import { daysIn, pad, shiftMonth } from "./reports.js";
 
 const types = new Map([
@@ -20,7 +20,7 @@ export function cardDirectory(details) {
     const valid = type === "Credit card" && Number.isInteger(day) && day >= 1 && day <= 31;
     const rate = Number(String(item.cashbackRate ?? "").trim().replace(/%$/, ""));
     const paise = value => value != null && String(value).trim() && Number.isFinite(+value) && +value >= 0
-      ? Math.round(+value * 100) : null;
+      ? toPaise(value) : null;
     const limit = paise(item.cashbackLimit);
     const card = { name, type, day: valid ? day : null };
     if (rate > 0 && rate <= 100 && (limit === null || valid))

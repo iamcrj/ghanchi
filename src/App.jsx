@@ -1,7 +1,8 @@
+import { useSubmissions } from "./useSubmissions";
 import { refreshChanges } from "./exploration";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Privacy, useSetting } from "./preferences.js";
-import { available, endpoints, clearExpenseCache, loadExpenses } from "./expenses.js";
+import { available, endpoints, clearExpenseCache, loadExpenses, refreshTargets } from "./expenses.js";
 import SignIn from "./SignIn.jsx";
 import { browserSignIn } from "./auth.js";
 const Dashboard=lazy(()=>import("./modern/Dashboard.jsx"));
@@ -94,62 +95,85 @@ function Workspace({onSignOut}) {
     return () => window.removeEventListener("beforeinstallprompt", captureInstall);
   }, []);
 
+  const submissions = useSubmissions(profile);
   const settings = { profile, switchProfile, defaultView, saveView, onSignOut, hidden, saveHidden,
     dark, saveDark, autoHide, saveAutoHide, install, setInstall,
     failed: viewFailed || privacyFailed || themeFailed || autoFailed };
-  return <Expenses key={profile} settings={settings}/>;
+  return <Expenses key={profile} settings={settings} submissions={submissions}/>;
 }
 
-function Expenses({settings}) {
+function Expenses({settings,submissions}) {
   const {profile, switchProfile, onSignOut, hidden} = settings;
   const [expenses, setExpenses] = useState(null);
   const rows = expenses?.rows;
   const [loading, setLoading] = useState(true);
   const [savedAt, setSavedAt] = useState(null);
   const [error, setError] = useState("");
-  const [request, setRequest] = useState(0);
+  const [request, setRequest] = useState(null);
+  const [denied,setDenied] = useState(false);
+  const {version} = submissions;
+  const [initialVersion] = useState(version);
+  const [loadedVersion, markLoaded] = useState(version);
+  const syncing = loadedVersion !== version;
   useEffect(() => {
     const controller = new AbortController();
-    loadExpenses(controller.signal, { view: profile, forceRefresh: request > 0 }).then(data => {
+    loadExpenses(controller.signal, {
+      view:profile,
+      forceRefresh:request?.version!==version && version!==initialVersion,
+      manualTargets:request?.version===version ? request.targets : undefined,
+      refreshConfig:request?.version===version && request.config,
+    }).then(data => {
       if (controller.signal.aborted) return;
-      setExpenses(previous=>previous && request>0 ? {...data,changes:refreshChanges(previous.rows,data.rows)} : data);
+      setExpenses(previous=>previous && request?.version===version ? {...data,changes:refreshChanges(previous.rows,data.rows,previous.paidBack,data.paidBack)} : data);
       setLoading(false);
+      markLoaded(version);
+      setDenied(false);
+      setError("");
       setSavedAt(data.savedAt);
     }).catch(reason => {
       if (controller.signal.aborted) return;
       setLoading(false);
-      if (reason.denied) setExpenses(null);
+      markLoaded(version);
+      if (reason.denied) { setExpenses(null); setDenied(true); }
       setError(reason instanceof SyntaxError ? "Expected JSON from the expense API." : reason.message);
     });
     return () => controller.abort();
-  }, [profile, request]);
+  }, [profile, request, version, initialVersion]);
 
-  function refresh() {
+  function refresh(source) {
+    const unrestricted = source==="settings" || source==="configuration";
+    const targets = refreshTargets(profile,endpoints,unrestricted);
+    if (loading || (!targets.length && rows)) return false;
     setLoading(true);
     setError("");
-    setRequest(value => value + 1);
+    setRequest({version,targets,config:source==="configuration"});
+    return true;
   }
 
   return <Privacy.Provider value={hidden}>
-    {error && !rows ? <main className="wrap app-error" role="alert"><p>{error}</p><button onClick={refresh}>Retry</button>
+    {error && !rows ? <main className="wrap app-error" role="alert"><p>{error}</p>
+        {submissions.issues.map(issue=><details key={issue.id}><summary>{issue.profile} · Needs your attention</summary><p>{issue.message}</p></details>)}
+        {denied ? <details><summary>Settings</summary>
+          <button onClick={()=>refresh("configuration")}>Refresh configuration and expenses</button>
+        </details> : <button onClick={()=>refresh()}>Retry</button>}
         {Object.keys(endpoints).filter(name=>name!==profile && available(name)).map(name=>
           <button key={name} onClick={()=>switchProfile(name)}>View {name}</button>)}<button onClick={onSignOut}>Sign out</button></main> :
       !rows ? <main className="wrap app-loading" role="status"><img src="./mark.svg" width="42" alt="" /> Loading expenses…<div className="gc-loading" /></main> :
       <Suspense fallback={<div className="gc-loading"/>}><Dashboard
         rows={rows}
+        paidBack={expenses.paidBack}
         changes={expenses.changes}
-        apiUrl={endpoints[profile]}
+        submissions={submissions}
+        syncing={syncing}
         configs={expenses.metadata?.configs}
-        afterWrite={()=>{
-          try { clearExpenseCache(profile); } catch { /* Storage unavailable */ }
-          refresh();
-        }}
         cardDetails={expenses.metadata?.cardDetails}
         loading={loading}
         error={error}
         savedAt={savedAt}
         onRefresh={refresh}
-        settings={settings}
+        settings={{...settings, configSavedAt:expenses.metadata?.configSavedAt,
+          refreshingConfig:loading && request?.config,
+          onRefreshConfig:()=>refresh("configuration")}}
       /></Suspense>}
   </Privacy.Provider>;
 }

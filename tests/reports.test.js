@@ -75,3 +75,11 @@ test("subscription estimates handle sparse, irregular and resumed histories",()=
   assert.equal(resumed.status,"Active");
   assert.deepEqual(resumed.missingMonths,["2026-04"]);
 });
+
+test("Combined keeps identical monthly bills separate by owner",()=>{
+  const rows=["Chirag","Ghanishtha"].flatMap(owner=>["10","11","12"].map(m=>({...row("2026-"+m+"-04"),owner})));
+  const bills=recurring(rows,"2026-12-30");
+  assert.equal(bills.length,2);
+  assert.equal(new Set(bills.map(b=>b.name)).size,2);
+  assert.ok(bills.every(b=>b.history.length===3 && b.due==="2027-01-04"));
+});

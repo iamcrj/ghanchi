@@ -34,7 +34,8 @@
 .gc .eb-batch .eb-actions .eb-btn {justify-content:center;white-space:normal;text-align:center}
 .gc .eb-batch .eb-actions .eb-btn svg {flex:none}
 .gc .eb-batch .eb-actions .eb-btn.primary {min-width:135px}
-.gc:has(.gx-selection) .gc-toast {display:none}
+.gc:has(.gx-selection) .gc-toast:not([data-recent]) {display:none}
+.gc:has(.gx-selection) .gc-toast[data-recent] {bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 @media(max-width:350px) {
   .gc .eb-fields {grid-template-columns:minmax(0,1fr)}
   .gc .eb-batch .eb-actions button {flex:1}
@@ -68,3 +69,56 @@
   .gc .tx-ledger details:has(+ .eb-quick) > summary > svg:last-child {grid-area:2/3;justify-self:end}
 }
 .gc .tx .gc-tools .eb-duplicate {display:inline-flex;align-items:center;gap:6px;min-height:42px}
+
+.gc .eb-editor .eb-fields {gap:16px}
+.gc .eb-editor label,.gc .eb-editor .gc-choice,.gc .eb-fixed {
+  grid-template-columns:minmax(0,1fr);font-size:13px;gap:7px;
+}
+.gc .eb-editor .gc-choice > small {color:inherit;font-weight:600}
+.gc .eb-fixed {display:grid;color:var(--r-muted);font-weight:600}
+.gc .eb-fixed time {
+  display:flex;align-items:center;gap:8px;background:var(--r-bg);min-height:46px;
+  padding:0 12px;border:1px solid var(--r-rule);border-radius:12px;font-size:15px
+}
+.gc .eb-editor input[type=date] {max-width:100%;appearance:none;display:block;text-align:left}
+.gc .eb-editor input::-webkit-date-and-time-value {text-align:left;min-width:0}
+.gc .eb-extras {min-width:0;border-top:1px solid var(--r-rule);padding-top:14px}
+.gc .eb-editor .eb-extras summary {display:list-item;list-style:revert;font-weight:600;color:var(--r-purple);line-height:1.6}
+.gc .eb-extras summary small {margin-top:2px;font-weight:450}
+.gc .eb-optional {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px}
+.gc .eb-editor .eb-actions {z-index:2;border-top:1px solid var(--r-rule)}
+.gc .eb-editor .eb-actions .eb-btn {min-height:46px}
+@media(max-width:540px){
+  .gc .gc-sheet:has(.eb-batch) {width:100%;max-height:94dvh}
+  .gc .eb-editor > .eb-fields {grid-template-columns:minmax(0,1fr)}
+  .gc .eb-editor .eb-actions .eb-btn {flex:1 1 100px}
+  .gc .eb-editor .eb-actions .eb-btn.primary {min-width:0}
+}
+.gc .eb-receipt {
+  position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;gap:10px;align-items:center;z-index:20;background:#123e32;color:white;
+  font-size:14px;font-weight:600;white-space:nowrap;padding:12px 18px;border-radius:24px;
+  pointer-events:none;box-shadow:0 6px 24px #0e322533;
+}
+.eb-receipt svg {background:#d8f8af;color:#123e32;padding:3px;border-radius:50%}
+.gc .eb-attention {position:sticky;top:8px;z-index:7;pointer-events:none}
+.gc .eb-attention button {
+  width:100%;min-height:46px;display:flex;align-items:center;gap:8px;pointer-events:auto;
+  background:#fff1d9;color:#774407;border:1px solid #edcb91;border-radius:14px;font-weight:650
+}
+.gc .eb-attention button svg:last-child {margin-left:auto}
+@keyframes eb-check {from {transform:scale(.45);opacity:.2} 65% {transform:scale(1.16)}}
+@media(prefers-reduced-motion:no-preference){
+  .eb-receipt svg {animation:eb-check .36s ease-out}
+  .eb-receipt {animation:eb-receipt 2.2s ease both}
+}
+@keyframes eb-receipt {0%,100% {opacity:0;translate:0 -6px} 10%,88% {opacity:1;translate:0 0}}
+.gc .eb-editor .eb-actions [role=alert] {flex-basis:100%}
+
+/* Keep the source search visible while scrolling the options, including on short phones. */
+.gc .eb-editor .gc-sheet.anchored > div:has(input[type=search]) {
+  display:flex;flex-direction:column;max-height:inherit;overflow:hidden
+}
+.gc .eb-editor .gc-sheet.anchored input[type=search] {width:100%;flex:none;font-size:16px}
+.gc .eb-editor .gc-sheet.anchored .gc-options {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.gc .eb-editor .gc-sheet.anchored .gc-options button {min-height:46px;overflow-wrap:anywhere}

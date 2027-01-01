@@ -1088,7 +1088,7 @@ body:has(.gc-sheet[open]) {
 .gc .gc-form .gc-line button.gc-icon {
   display: inline-flex;
 }
-.gc .gc-head .redesign-icon-button[disabled] svg {
+.gc .gc-head .redesign-icon-button[aria-busy=true] svg {
   animation: rotate-progress 0.8s linear infinite;
 }
 @media (max-width: 760px) {

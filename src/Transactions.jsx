@@ -1,21 +1,19 @@
 import ExpenseBatch, {BatchActions} from "./ExpenseBatch";
 import {allowedAction,editableIds} from "./batchRequests.js";
-import PeriodPicker from "./modern/PeriodPicker";
-import {periodLabel, quickPeriod} from "./periods";
+import ActivityFilters from "./ActivityFilters.jsx";
+import {activityCredits,activityResults} from "./activityQuery.js";
 import { createContext, useContext } from "react";
-import { CheckCircle2, Circle, CopyPlus, ListChecks, Plus } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Circle, CopyPlus, ListChecks, Plus } from "lucide-react";
 import Selection from "./modern/Selection";
 import MerchantLink from "./modern/MerchantLink";
 import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
 import RowSummary from "./modern/RowActions";
-import {SelectField} from "./modern/Controls"
 import {Choice, Swipe} from "./modern/Controls"
-import {recent} from "./modern/data"
-import { useEffect, useRef, useState } from "react";
-import { monthOf, summarize, transaction } from "./analytics.js";
+import { useState } from "react";
+import { summarize, transaction } from "./analytics.js";
 import { monthLabel, subscriptionStatus } from "./reports.js";
 import { useMoney, useSetting } from "./preferences.js";
-import { dimensions, grouped, initial, labelOf, lifestyle, matchingTransactions, opportunities, parseQuery, timeline, unusual } from "./explorer.js";
+import { grouped, labelOf, initial, lifestyle, opportunities, timeline, unusual } from "./explorer.js";
 import TransactionIcon from "./TransactionIcon.jsx";
 import "./Transactions.css";
 
@@ -29,106 +27,9 @@ const modes = {
 };
 const icons = {...modes,Search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
   Filters:"M3 6h18M6 12h12M9 18h6",Down:"m6 9 6 6 6-6"};
-const statusOptions = {all:"All payments",earned:"With cashback",issuer:"Card cashback",bonus:"Merchant bonus",unsplit:"Unsplit cashback",none:"No cashback",refunds:"Refunded"};
 const count = n => n + (n === 1 ? " transaction" : " transactions");
 function Icon({name}) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>;
-}
-
-function Pick({label,value,options,change}) {
-  return <label className="tx-field">{label}
-    <SelectField aria-label={label} value={value} onChange={e=>change(e.target.value)}>
-      {Object.entries(options).map(([key,text])=><option key={key} value={key}>{text}</option>)}
-    </SelectField>
-  </label>;
-}
-
-function Multi({label,values,options,change}) {
-  const [term,setTerm] = useState("");
-  return <details className="tx-multi">
-    <summary>{label} · {values.length || "All"}<Icon name="Down"/></summary>
-    <div>
-      <input type="search" placeholder={"Find "+label.toLowerCase()} aria-label={"Find "+label} value={term} onChange={e=>setTerm(e.target.value)}/>
-      {values.length > 0 && <button onClick={()=>change([])}>Clear selection</button>}
-      {options.filter(s=>s.toLowerCase().includes(term.toLowerCase())).map(s=>
-        <label key={s}><input type="checkbox" checked={values.includes(s)}
-          onChange={e=>change(e.target.checked ? [...values,s] : values.filter(x=>x!==s))}/>{s}</label>)}
-    </div>
-  </details>;
-}
-
-function Filters({filters:f,apply,rows,defaultMonth,modern,subscriptions,limited}) {
-  const [open,setOpen] = useState(false);
-  const panel = useRef(null);
-  const [previous,undo] = useState(null);
-  useEffect(() => {
-    if (modern && !open) return;
-    function dismissMenus(event) {
-      const menus = panel.current.querySelectorAll(".tx-multi[open]");
-      for (const menu of menus) {
-        if (!menu.contains(event.target)) menu.open = false;
-      }
-    }
-    document.addEventListener("click", dismissMenus, true);
-    return () => document.removeEventListener("click", dismissMenus, true);
-  }, [modern, open]);
-  const update = patch=>apply({...f,...patch});
-  const months = [...new Set(rows.map(monthOf))];
-  const rules = parseQuery(f.query,rows[0]?.date);
-  const period = rules.period ?? f.period ?? defaultMonth;
-  const selectDates = range => update({...range,explicit:true,query:f.query.replace(/\b(last|this|current) month\b/gi,"")});
-  const fullYear = f.start.endsWith("-01-01") && f.end===f.start.slice(0,4)+"-12-31";
-  const chips = Object.keys(dimensions).flatMap(k=>f[k].map(value=>
-    <button key={k+value} onClick={()=>update({[k]:f[k].filter(x=>x!==value)})}>{value} ×</button>));
-  return <div className="tx-panel" ref={panel}>
-    <div className="tx-searchbar">
-      <label><Icon name="Search"/><input type="search" aria-label="Search transactions" value={f.query}
-        placeholder={modern?"Search":"Search transactions"} onChange={e=>update({query:e.target.value})}/></label>
-      <button aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name="Filters"/>Filters</button>
-      <button onClick={()=>{undo(f);apply({...initial,period:""})}}>Reset</button>
-      {previous && <button onClick={()=>{apply(previous);undo(null)}}>Undo reset</button>}
-    </div>
-    {(!modern||open)&&!subscriptions&&rows.length>0&&<>
-      <div className="gp-tx">
-        <Choice label="Date range" value={limited ? "30" : f.quick || (f.start || f.end ? fullYear ? "pick" : "custom" : period ? "pick" : "all")}
-          options={[["30","Last 30 days"],["month","This month"],["previous","Last month"],["year","This year"],["prior","Last year"],["all","All time"],["pick","Year and month"],["custom","Custom dates"]]}
-          change={quick=>selectDates({...quickPeriod(quick,rows[0].date),quick})}/>
-        <PeriodPicker value={period || (fullYear ? f.start.slice(0,4) : "")} months={months}
-          placeholder={limited || (!fullYear && (f.start || f.end || f.quick==="custom" || f.quick==="pick")) ? "Year" : ""}
-          change={v=>selectDates({period:v,start:"",end:"",quick:v?"pick":"all"})}/>
-      </div>
-      <p className="gp-note">Based on data through <time>{rows[0].date}</time></p>
-    </>}
-    {open && !subscriptions && (f.quick==="custom" || (!fullYear && (f.start || f.end))) && <div className="tx-controls">
-      {Object.entries({start:"From",end:"To"}).map(([key,label])=>
-        <label className="tx-field" key={key}>{label}<input type="date" value={f[key]}
-          onChange={e=>selectDates({period:"",quick:"custom",[key]:e.target.value})}/></label>)}
-    </div>}
-    {(!modern||open)&&<div className="tx-controls">
-      <Pick label="Payment filter" options={statusOptions} value={rules.status || f.status}
-        change={v=>update({status:v,query:f.query.replace(/\b(?:with )?(no cashback|zero cashback|cashback only|with cashback|refunds?|refunded)\b/gi,"")})}/>
-      <Pick label="Sort by" options={{new:"Newest first",old:"Oldest first",spend:"Highest amount",low:"Lowest amount",cashback:"Cashback",rate:"Cashback rate",net:"Net spend"}} value={f.sort} change={sort=>update({sort})}/>
-      <Pick label="Group by" options={{none:"No grouping",date:"Day",month:"Month",merchant:"Merchant",category:"Category",payment:"Payment source"}} value={f.group} change={group=>update({group})}/>
-    </div>}
-    {open && <div className="tx-advanced">
-      <div className="tx-controls">
-        {Object.entries({min:"Minimum ₹",max:"Maximum ₹"}).map(([key,label])=>
-          <label className="tx-field" key={key}>{label}
-            <input type="number" min="0" step="0.01" value={f[key]} onChange={e=>update({[key]:e.target.value})}/>
-          </label>)}
-      </div>
-      <div className="tx-controls">{Object.entries(dimensions).map(([k,label])=>
-        <Multi key={k} label={label} values={f[k]} options={[...new Set(rows.map(r=>labelOf(r,k)))].sort()} change={values=>update({[k]:values})}/>)}</div>
-    </div>}
-    <div className="tx-chips">
-      {f.priority && <button onClick={()=>update({priority:""})}>{f.priority} ×</button>}
-      {modern&&!open&&!subscriptions&&period&&<button onClick={()=>update({period:"",quick:"",query:f.query.replace(/\b(last|this|current) month\b/gi,"")})}>{periodLabel(period)} ×</button>}
-      {modern&&!open&&f.status!=="all"&&<button onClick={()=>update({status:"all"})}>{statusOptions[f.status]} ×</button>}
-      {chips}
-      {(subscriptions?["min","max"]:["start","end","min","max"]).filter(k=>f[k]).map(k=><button key={k} onClick={()=>update({[k]:"",quick:""})}>
-        {{start:"From",end:"To",min:"Min ₹",max:"Max ₹"}[k]} {f[k]} ×</button>)}
-    </div>
-  </div>;
 }
 
 function Marked({text,query}){
@@ -191,7 +92,7 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
   </div>;
 }
 
-function Drill({title,note,value,entries,status}) {
+function Drill({title,note,value,entries,status,ledger}) {
   const [open,setOpen] = useState(false);
   const [year,selectYear]=useState("");
   const years=[...new Set(entries.map(r=>r.date.slice(0,4)))];
@@ -209,7 +110,7 @@ function Drill({title,note,value,entries,status}) {
       <Choice compact label="Payment history" value={year} change={selectYear} options={[["","All time"],...years.map(y=>[y,y])]}/>
       <small>{count(selected.length)} · {format(summarize(selected).spend)}</small>
     </div>}
-    {open && <Ledger key={year} rows={selected}/>}
+    {open && <Ledger key={year} rows={selected} {...ledger}/>}
   </details>;
 }
 
@@ -267,7 +168,7 @@ function Insights({mode,entries,rows}) {
     </>;
   }
   const isSubscription = r => /subscription|\bott\b|membership/i.test([r.category,r.subType,r.description].join(" "));
-  const service = r => r.merchant || r.description;
+  const service = r => (r.merchant || r.description) + (r.owner ? " · "+r.owner : "");
   const history = rows.filter(isSubscription);
   const groups = grouped(entries.filter(isSubscription).map(row=>({...row,service:service(row)})),"service");
   const services=groups.map(g=>{
@@ -293,7 +194,7 @@ function Insights({mode,entries,rows}) {
   </>;
 }
 
-export default function Transactions({apiUrl,rows,defaultMonth,go,preset,compact,rememberActivity,configs,afterWrite,cardDetails,writeBlocked}) {
+export default function Transactions({rows,paidBack,defaultMonth,go,preset,compact,rememberActivity,configs,onSubmit,writeBlocked,writePending}) {
   const modern=!!go
   const [expanded,expand]=useState(!!preset?.priority || ["earned","issuer","bonus","unsplit"].includes(preset?.status))
   const [simple,changeDensity]=useSetting("simpleLedger",null)
@@ -302,7 +203,13 @@ export default function Transactions({apiUrl,rows,defaultMonth,go,preset,compact
     apply({...initial,period:"",...(merchant?{merchant:[r.merchant]}:r.subType?{subType:[r.subType]}:{category:[r.category]})})
     window.scrollTo(0,0)
   }
-  const [filters,setFilters] = useState({...initial,...preset});
+  const [filters,setFilters] = useState(()=>{
+    const f={...initial,...preset};
+    // A full calendar year can arrive as two bounds from an Overview drill-down.
+    if (!f.period && f.start?.endsWith("-01-01") && f.end===f.start.slice(0,4)+"-12-31")
+      return {...f,period:f.start.slice(0,4),start:"",end:"",quick:"pick"};
+    return f;
+  });
   function apply(next) {
     setFilters(next)
     rememberActivity?.(next)
@@ -311,7 +218,7 @@ export default function Transactions({apiUrl,rows,defaultMonth,go,preset,compact
   const [selection,pick]=useState(null);
   const [batch,manage]=useState(null);
   const privateMode=useMoney().hidden;
-  const manager={configs,ids:editableIds(rows),blocked:writeBlocked||privateMode,
+  const manager={configs,ids:editableIds(rows),blocked:writeBlocked||writePending||privateMode,
     start:(action,initial)=>manage({action,initial})};
   const enabled=selection!==null;
   const selected=enabled?rows.filter(r=>selection.has(r.txnId)):[];
@@ -324,45 +231,54 @@ export default function Transactions({apiUrl,rows,defaultMonth,go,preset,compact
     });
   }
   const {format,percent} = useMoney();
-  const subscriptions = mode==="Subscriptions";
-  const activeFilters = subscriptions ? {...filters,period:"",start:"",end:""} : filters;
-  const entries = matchingTransactions(rows,activeFilters,defaultMonth);
-  const periodError = !subscriptions && filters.start && filters.end && filters.start>filters.end;
-  const invalid = periodError || Number(filters.min)<0 || Number(filters.max)<0 || (filters.max!=="" && Number(filters.min)>Number(filters.max));
-  const limited=modern&&!filters.explicit&&mode==="Activity"&&!filters.priority&&!(filters.period??defaultMonth)&&!filters.query&&!filters.start&&!filters.end&&!filters.min&&!filters.max&&filters.status==="all"&&!Object.keys(dimensions).some(k=>filters[k].length)
-  const visible=limited?recent(entries,rows[0]?.date):entries
-  const groups = grouped(visible,filters.group);
-  const total=summarize(visible)
+  const context={automatic:modern && mode==="Activity",subscriptions:mode==="Subscriptions",defaultMonth};
+  const result=activityResults(rows,filters,context);
+  const {entries,error}=result;
+  const credits=mode==="Activity" ? activityCredits(paidBack,filters,result,rows[0]?.date) : [];
+  const groups = grouped(entries,filters.group);
+  const total=summarize(entries,credits)
+  function groupNet(group) {
+    if (!credits.length || !["month","date","category","subType"].includes(filters.group)) return group.cashNet;
+    const adjustments=credits.filter(r=>(filters.group==="month" ? r.date.slice(0,7) : labelOf(r,filters.group))===group.name);
+    return summarize(group.entries,adjustments).cashNet;
+  }
+  const ledger={modern,similar,compact:concise,query:filters.query,
+    open:modern ? params=>{apply({...initial,...params});window.scrollTo(0,0)} : null};
   return <div className="tx">
-    <Filters limited={limited} subscriptions={subscriptions} filters={filters} apply={apply} rows={rows} defaultMonth={defaultMonth} modern={modern}/>
-    {modern&&<button className="gc-line" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{limited?"Latest 30 days · ":""}{count(total.count)}<b>Net {format(total.cashNet)} {expanded?"−":"+"}</b></button>}
+    <ActivityFilters {...{filters,apply,rows,context,result}}/>
+    {modern&&<button className="gc-line" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{count(total.count)}<b>Net {format(total.cashNet)} {expanded?"−":"+"}</b></button>}
     {(!modern||expanded)&&<div className="tx-totals">
-      {[["Gross spend",total.spend,count(total.count)],["Net spend",total.cashNet,"After rewards and refunds"],
-        ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(visible.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
+      {[["Gross spend",total.spend,count(total.count)],["Net spend",total.cashNet,total.paidBack?"After cashback, refunds and Paid Back":"After rewards and refunds"],
+        ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(entries.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
           <div key={label}><span>{label}</span><strong>{format(value)}</strong><span>{note}</span></div>)}
+      {!!total.paidBack && <div className="tx-paid-back">
+        <button onClick={()=>go("Paid Back")}>Paid Back <ArrowUpRight/></button>
+        <strong>{format(total.paidBack)}</strong>
+        <span>{credits.length} {credits.length===1?"payment":"payments"}</span>
+      </div>}
     </div>}
     {(!modern||expanded)&&<CashbackSummary total={total}/>}
-    {(!batch || !enabled) && <div className="tx-modes">
+    {!enabled && <div className="tx-modes">
       {Object.keys(modes).map(name=><button key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}><Icon name={name}/>{name}</button>)}
     </div>}
-    {batch && <ExpenseBatch apiUrl={apiUrl} {...batch} selected={selected} pick={pick} ids={manager.ids} rows={rows} configs={configs} afterWrite={afterWrite}
-      cardDetails={cardDetails} blocked={writeBlocked} close={()=>{manage(null);pick(null)}}/>}
+    {batch && <ExpenseBatch {...batch} selected={selected} pick={pick} ids={manager.ids} rows={rows} configs={configs} onSubmit={onSubmit}
+      blocked={writeBlocked || (writePending && batch.action!=="add")} close={()=>{manage(null);pick(null)}}/>}
     {enabled && !batch && <Selection manager={manager} rows={selected} toggle={toggle} clear={()=>pick(null)}/>}
     <SelectionContext.Provider value={modern && mode==="Activity"?{enabled,ids:selection||new Set(),toggle,manager}:null}>
     <div className="tx-panel" key={mode+JSON.stringify(filters)}>
       <div className="tx-heading">
         <h2><Icon name={mode}/>{{Activity:"Transactions",Alerts:"Spending alerts",Cashback:"Cashback optimizer",Timeline:"Financial timeline",Lifestyle:"Lifestyle analysis",Subscriptions:"Subscription tracker"}[mode]}</h2>
         {modern&&mode==="Activity"&&<div className="gx-actions">
-          {!enabled && allowedAction(configs,"add") && <button className="eb-btn primary" disabled={manager.blocked} onClick={()=>manager.start("add",[])}><Plus size={17}/>Add</button>}
+          {!enabled && allowedAction(configs,"add") && <button className="eb-btn primary" disabled={writeBlocked || privateMode} onClick={()=>manager.start("add",[])}><Plus size={17}/>Add</button>}
           {!batch && <button className="gc-chip" onClick={()=>pick(enabled?null:new Set())}><ListChecks size={16}/>{enabled?"Done":"Select"}</button>}
           <button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button></div>}
       </div>
-      {invalid ? <p role="alert">{periodError ? "The start date must be on or before the end date." : "Enter a valid nonnegative amount range."}</p> :
-        !entries.length ? <p>No transactions match. Try resetting your filters.</p> :
+      {error ? <p role="alert">{error}</p> :
+        !entries.length ? <p>{rows.length ? "No transactions match. Try resetting your filters." : "No transactions yet."}</p> :
         mode!=="Activity" ? <Insights mode={mode} rows={rows} entries={entries}/> :
-        filters.group==="none" ? <Ledger open={modern ? params=>{apply({...initial,...params});window.scrollTo(0,0)} : null} rows={visible} modern={modern} similar={similar} query={filters.query} dates={modern&&["old","new"].includes(filters.sort)} compact={concise}/> :
-        groups.map(g=><Drill key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}
-          note={count(g.count)+" · Net "+format(g.cashNet)} value={format(g.spend)} entries={g.entries}/>)}
+        filters.group==="none" ? <Ledger {...ledger} rows={entries} dates={modern&&["old","new"].includes(filters.sort)}/> :
+        groups.map(g=><Drill ledger={ledger} key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}
+          note={count(g.count)+" · Net "+format(groupNet(g))} value={format(g.spend)} entries={g.entries}/>)}
     </div>
     </SelectionContext.Provider>
   </div>;

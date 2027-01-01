@@ -361,7 +361,7 @@ function Trend({ series, rows, asOf, go }) {
     </ChartPanel>
   );
 }
-function Mix({ items, open }) {
+function Mix({ items, open, paidBack }) {
   const [hover, highlight] = useState(null);
   const { format, percent, hidden } = useMoney();
   const [view, set] = useState("Categories");
@@ -373,7 +373,7 @@ function Mix({ items, open }) {
   const ranges = [0, 50000, 200000, 500000, Infinity];
   const distribution = ranges.slice(1).map((max, i) => ({
     ...summarize(items.filter((r) => transaction(r).spend >= ranges[i] && transaction(r).spend < max)),
-    name: ["Under ₹500", "₹500 – ₹1,999", "₹2,000 – ₹4,999", "₹5,000+"][i],
+    name: ["Under ₹500", "₹500 to under ₹2,000", "₹2,000 to under ₹5,000", "₹5,000+"][i],
   }));
   const list = view === "Sizes" ? distribution : slices;
   function select(i) {
@@ -384,7 +384,7 @@ function Mix({ items, open }) {
       });
     else open(list[i].name, i);
   }
-  const flow = [totals.spend, totals.net, totals.cashNet];
+  const flow = [totals.spend, totals.net, totals.cashNet, ...(paidBack ? [totals.cashNet-paidBack] : [])];
   const min = Math.min(0, ...flow),
     span = Math.max(0, ...flow) - min || 1;
   return (
@@ -402,9 +402,9 @@ function Mix({ items, open }) {
       {hidden ? (
         <p>Amounts hidden</p>
       ) : view === "Waterfall" ? (
-        ["Gross spend", "Cashback", "Refunds", "Net spend"].map((label, i) => {
-          const a = i === 0 || i === 3 ? 0 : flow[i - 1],
-            b = flow[Math.min(2, i)];
+        ["Gross spend", "Cashback", "Refunds", ...(paidBack ? ["Paid Back"] : []), "Net spend"].map((label, i) => {
+          const a = i === 0 || i === flow.length ? 0 : flow[i - 1],
+            b = flow[Math.min(flow.length-1, i)];
           return (
             <div className="gc-flow" key={label}>
               <div className="gc-line">
@@ -479,7 +479,7 @@ function Mix({ items, open }) {
     </ChartPanel>
   );
 }
-export default function Charts({ items, series, matching, asOf, go, drill, inspect }) {
+export default function Charts({ items, paidBack, series, matching, asOf, go, drill, inspect }) {
   function open(name, i, options) {
     const categories =
       i === 5
@@ -493,7 +493,7 @@ export default function Charts({ items, series, matching, asOf, go, drill, inspe
   return (
     <div className="gc-grid">
       <Trend series={series} rows={matching} asOf={asOf} go={go} />
-      <Mix items={items} open={open} />
+      <Mix paidBack={paidBack} items={items} open={open} />
     </div>
   );
 }

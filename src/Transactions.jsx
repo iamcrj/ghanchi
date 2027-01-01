@@ -1,7 +1,9 @@
+import ExpenseBatch, {BatchActions} from "./ExpenseBatch";
+import {allowedAction,editableIds} from "./batchRequests.js";
 import PeriodPicker from "./modern/PeriodPicker";
 import {periodLabel, quickPeriod} from "./periods";
 import { createContext, useContext } from "react";
-import { CheckCircle2, Circle, ListChecks } from "lucide-react";
+import { CheckCircle2, Circle, CopyPlus, ListChecks, Plus } from "lucide-react";
 import Selection from "./modern/Selection";
 import MerchantLink from "./modern/MerchantLink";
 import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
@@ -136,14 +138,11 @@ function Marked({text,query}){
 const SelectionContext=createContext(null);
 function Ledger({rows,modern,similar,query,dates,compact,open}) {
   const selection=useContext(SelectionContext);
-  const [copied,set]=useState("")
-  async function copy(text){
-    try {await navigator.clipboard.writeText(String(text));set("Copied")} catch {set("Copy unavailable")}
-  }
+  const manager=selection?.manager;
   const totals=dates?new Map(grouped(rows,"date").map(g=>[g.name,g.spend])):null
 
   const [limit,setLimit] = useState(20);
-  const {format,hidden} = useMoney();
+  const {format} = useMoney();
   const groups=dates?grouped(rows.slice(0,limit),"date"):[{name:"all",entries:rows.slice(0,limit)}]
   return <div className="tx-ledger">
     {groups.map(group=><div key={group.name}>
@@ -176,12 +175,17 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
             {compact&&<span><BackAmount item={item}/></span>}
             <button onClick={()=>similar(row,false)}>Similar purchases</button>
             <MerchantLink row={row}/>
+            <BatchActions manager={manager} rows={[row]}/>
             {row.merchant&&<button onClick={()=>similar(row,true)}>Merchant history</button>}
-            {!hidden&&<button onClick={()=>copy(row.amount)}>Copy amount</button>}
-            <button onClick={()=>copy(row.notes||row.description)}>Copy notes</button><small role="status">{copied}</small>
+            {allowedAction(manager?.configs,"add") &&
+              <button className="eb-duplicate" disabled={manager.blocked} onClick={()=>manager.start("add",[row])}>
+                <CopyPlus size={16}/>Duplicate transaction
+              </button>}
           </div>}
         </>}
-      </details></Swipe>;
+      </details>
+      {!selection?.enabled && <BatchActions quick manager={manager} rows={[row]}/>}
+      </Swipe>;
     })}</div>)}
     {limit < rows.length && <button className="tx-more" onClick={()=>setLimit(limit+20)}>Show more · {rows.length-limit} remaining</button>}
   </div>;
@@ -289,7 +293,7 @@ function Insights({mode,entries,rows}) {
   </>;
 }
 
-export default function Transactions({rows,defaultMonth,go,preset,compact,rememberActivity}) {
+export default function Transactions({apiUrl,rows,defaultMonth,go,preset,compact,rememberActivity,configs,afterWrite,cardDetails,writeBlocked}) {
   const modern=!!go
   const [expanded,expand]=useState(!!preset?.priority || ["earned","issuer","bonus","unsplit"].includes(preset?.status))
   const [simple,changeDensity]=useSetting("simpleLedger",null)
@@ -305,6 +309,10 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
   }
   const [mode,setMode] = useState("Activity");
   const [selection,pick]=useState(null);
+  const [batch,manage]=useState(null);
+  const privateMode=useMoney().hidden;
+  const manager={configs,ids:editableIds(rows),blocked:writeBlocked||privateMode,
+    start:(action,initial)=>manage({action,initial})};
   const enabled=selection!==null;
   const selected=enabled?rows.filter(r=>selection.has(r.txnId)):[];
   function toggle(row) {
@@ -334,16 +342,19 @@ export default function Transactions({rows,defaultMonth,go,preset,compact,rememb
           <div key={label}><span>{label}</span><strong>{format(value)}</strong><span>{note}</span></div>)}
     </div>}
     {(!modern||expanded)&&<CashbackSummary total={total}/>}
-    <div className="tx-modes">
+    {(!batch || !enabled) && <div className="tx-modes">
       {Object.keys(modes).map(name=><button key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}><Icon name={name}/>{name}</button>)}
-    </div>
-    {enabled && <Selection rows={selected} toggle={toggle} clear={()=>pick(null)}/>}
-    <SelectionContext.Provider value={modern && mode==="Activity"?{enabled,ids:selection||new Set(),toggle}:null}>
+    </div>}
+    {batch && <ExpenseBatch apiUrl={apiUrl} {...batch} selected={selected} pick={pick} ids={manager.ids} rows={rows} configs={configs} afterWrite={afterWrite}
+      cardDetails={cardDetails} blocked={writeBlocked} close={()=>{manage(null);pick(null)}}/>}
+    {enabled && !batch && <Selection manager={manager} rows={selected} toggle={toggle} clear={()=>pick(null)}/>}
+    <SelectionContext.Provider value={modern && mode==="Activity"?{enabled,ids:selection||new Set(),toggle,manager}:null}>
     <div className="tx-panel" key={mode+JSON.stringify(filters)}>
       <div className="tx-heading">
         <h2><Icon name={mode}/>{{Activity:"Transactions",Alerts:"Spending alerts",Cashback:"Cashback optimizer",Timeline:"Financial timeline",Lifestyle:"Lifestyle analysis",Subscriptions:"Subscription tracker"}[mode]}</h2>
         {modern&&mode==="Activity"&&<div className="gx-actions">
-          <button className="gc-chip" onClick={()=>pick(enabled?null:new Set())}><ListChecks size={16}/>{enabled?"Done":"Select"}</button>
+          {!enabled && allowedAction(configs,"add") && <button className="eb-btn primary" disabled={manager.blocked} onClick={()=>manager.start("add",[])}><Plus size={17}/>Add</button>}
+          {!batch && <button className="gc-chip" onClick={()=>pick(enabled?null:new Set())}><ListChecks size={16}/>{enabled?"Done":"Select"}</button>}
           <button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button></div>}
       </div>
       {invalid ? <p role="alert">{periodError ? "The start date must be on or before the end date." : "Enter a valid nonnegative amount range."}</p> :

@@ -6,7 +6,7 @@
 }
 .dark .prefs { --pref-green:#65dcb7 }
 .pref-heading { grid-column:1/-1 }
-.pref-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-width:420px; background:var(--r-rule); padding:4px; border-radius:15px; margin-top:12px }
+.pref-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-width:420px; background:var(--r-rule); padding:4px; border-radius:15px; margin-top:0 }
 .pref-heading .pref-tabs button { background:transparent; color:var(--r-muted); border:0; padding:8px 3px; border-radius:11px; min-height:44px; font-size:13px; gap:6px }
 .pref-heading .pref-tabs button[aria-pressed=true] { background:var(--r-surface); color:var(--r-purple); box-shadow:0 2px 6px #13143512 }
 .pref-heading .pref-tabs + p { margin-top:12px }
@@ -61,7 +61,21 @@
 .preview-system i:last-child { background:#363954 }
 .pref-switch { display:flex; align-items:center; justify-content:space-between; gap:20px; cursor:pointer; padding-bottom:14px }
 .pref-switch + .pref-switch { padding-top:14px; border-top:1px solid var(--r-rule) }
-.pref-sun .pref-switch { margin-top:16px; padding:16px 0 0; border-top:1px solid var(--r-rule) }
+.prefs :is(.pref-sun,.pref-startup) .pref-switch { margin-top:20px; padding:18px 0 0; border-top:1px solid var(--r-rule) }
+.prefs .pref-startup { grid-column:1/-1 }
+.pref-defaults { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px }
+.pref-defaults > div { min-width:0 }
+.gc .pref-defaults .gc-choice { gap:9px }
+.gc .pref-defaults .gc-choice > small { color:var(--r-ink); font-size:14px; font-weight:650; line-height:1.4 }
+.gc .pref-defaults .gc-choice > button {
+  padding:0 14px; border:1px solid var(--r-rule); border-radius:13px;
+  background:var(--r-bg); color:var(--r-purple); min-height:48px; font-size:15px; font-weight:600;
+}
+.gc .pref-defaults .gc-choice > button:is(:hover,[aria-expanded=true]) { border-color:var(--r-purple) }
+.prefs .pref-defaults p { margin-top:8px }
+.gc .prefs .ds-palettes { margin:10px 0 0 }
+.prefs .pref-shield .pref-switch:last-of-type { padding-bottom:0 }
+.prefs .pref-actions button { min-height:46px }
 .pref-switch span span { display:block; margin-top:3px }
 .pref-switch input { flex:none; appearance:none; width:44px; height:26px; padding:3px; margin:0; border-radius:20px; background:#858ba2; cursor:pointer }
 .pref-switch input:checked { background:#6152dc }
@@ -79,8 +93,13 @@
 .prefs summary { color:var(--r-purple); cursor:pointer; font-weight:600 }
 .prefs details p { margin-top:12px }
 @media(max-width:800px) {
-  .prefs { grid-template-columns:minmax(0,1fr); gap:12px }
-  .prefs .pref-group { padding:16px }
+  .prefs { grid-template-columns:minmax(0,1fr); gap:18px }
+  .prefs .pref-group { padding:20px 16px }
+  .pref-defaults { grid-template-columns:minmax(0,1fr); gap:20px }
+  .prefs .pref-switch { gap:14px }
+  .prefs .pref-switch span span { margin-top:5px }
+  .prefs .pref-themes { margin-bottom:20px }
+  .prefs .pref-actions { gap:12px }
 }
 @media(max-width:440px) {
   .pref-themes { gap:6px }

@@ -124,3 +124,45 @@
 .gc .discover button.ds-stat {display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;background:var(--r-soft);border-radius:18px;padding:16px;gap:4px}
 .gc .ds-stat > svg {grid-area:1/2/3/3}
 .gc .ds-stat > strong {grid-column:1}
+
+.gc .profile-avatar {
+  display:grid; place-items:center; flex:none; width:34px; height:34px;
+  background:#dcf5cb; color:#164832; font-size:15px; font-style:normal;
+  font-weight:700; border-radius:50%;
+}
+.gc .profile-avatar[data-owner=Ghanishtha] {background:#f6dfcd;color:#7f422a}
+.gc .profile-avatar[data-owner=Combined] {background:#e1e5ff;color:#404682}
+.gc aside button.profile-trigger {
+  display:flex; align-items:center; gap:10px; flex:none; padding:10px; margin-block:-6px;
+  border-radius:15px; background:#ffffff0d; border:1px solid #ffffff24; color:white;
+}
+.gc aside button.profile-trigger:hover,.gc aside button.profile-trigger[aria-expanded=true] {background:#ffffff1c}
+.gc .profile-trigger span,.gc .profile-options span {flex:1;font-weight:640}
+.gc .profile-trigger small,.gc .profile-options small {display:block;font-size:12px;font-weight:450}
+.gc .profile-trigger small,.gc .profile-trigger > svg {color:#ffffffbe}
+.gc.collapsed aside button.profile-trigger {padding:5px}
+.gc.collapsed .profile-trigger > svg {display:none}
+@media(max-width:1150px){
+  .gc aside button.profile-trigger {padding:5px}
+  .gc .profile-trigger > svg {display:none}
+}
+.gc .gc-sheet .profile-options button {
+  display:flex; align-items:center; gap:12px; padding:12px; width:100%;
+  min-height:64px; border-radius:14px; color:var(--r-ink);
+}
+.gc .profile-options button:enabled:hover {background:var(--r-bg)}
+.gc .gc-sheet .profile-options button[aria-pressed=true] {background:var(--r-soft);color:var(--r-purple)}
+.gc .profile-options small {color:var(--r-muted);margin-top:2px}
+.gc .profile-options em {font-size:11px;font-style:normal;margin-left:8px;color:var(--r-muted)}
+.gc .profile-options button:disabled {opacity:.6}
+@media(max-width:760px){
+  .gc .gc-head button.profile-mobile {
+    display:flex; align-items:center; min-height:44px; margin-right:auto;
+    font-weight:720; line-height:1.1; letter-spacing:-.045em;
+  }
+  .gc .gc-head .profile-mobile small {
+    display:flex; align-items:center; gap:3px; color:var(--r-purple); margin-top:3px;
+    font-size:12px; letter-spacing:0; font-weight:600;
+  }
+  .gc .gc-head .profile-mobile small svg {width:auto;height:13px}
+}

@@ -54,3 +54,27 @@ test("remembered access is scoped to the site and both API URLs and removed on s
   assert.equal(login.remembered(),false);
   login.forget();
 });
+
+test("access expires exactly seven days after login, including across reloads", t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  });
+  let saved = JSON.stringify([url,"expenses"]);
+  Object.defineProperty(globalThis, "localStorage", {configurable:true,value:{
+    setItem:(_,value)=>{saved=value}, getItem:()=>saved
+  }});
+  const login = browserSignIn(url,"expenses","/");
+  assert.equal(login.remembered(),false);
+  const start = Date.now();
+  const now = t.mock.method(Date,"now",()=>start);
+  const expiry = login.remember();
+  assert.equal(expiry,start + 7*86400000);
+  now.mock.mockImplementation(()=>expiry-1);
+  assert.equal(browserSignIn(url,"expenses","/").expiresAt(),expiry);
+  now.mock.mockImplementation(()=>expiry);
+  assert.equal(login.remembered(),false);
+  now.mock.mockImplementation(()=>start-1);
+  assert.equal(login.remembered(),false);
+});

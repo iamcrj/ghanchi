@@ -1,11 +1,12 @@
 import { Choice } from "./modern/Controls";
 import { useEffect, useState } from "react";
-import { cacheStatus, clearExpenseCache } from "./expenses.js";
+import { available, views, cacheStatus, clearExpenseCache } from "./expenses.js";
 import "./Settings.css";
 import DataChecks from "./DataChecks.jsx";
 
 const icons = {
   preferences: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  startup: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
   system: "M3 4h18v13H3zM12 17v4m-4 0h8",
@@ -38,14 +39,14 @@ function Switch({ label, description, value, save }) {
   </label>;
 }
 
-function DataSettings({ rows, savedAt, loading, onRefresh }) {
+function DataSettings({ profile, rows, savedAt, loading, onRefresh }) {
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState("");
-  const cache = cacheStatus();
+  const cache = cacheStatus(profile);
   const date = time => new Date(time).toLocaleString("en-IN", {dateStyle:"medium", timeStyle:"short"});
   function clear() {
     try {
-      clearExpenseCache();
+      clearExpenseCache(profile);
       setNotice("Saved copy cleared. Expenses stay visible until you reload.");
     } catch {
       setNotice("Your browser could not clear the saved copy.");
@@ -103,7 +104,7 @@ function Install({ install, setInstall }) {
   </Group>;
 }
 
-export default function Settings({ onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, preference, changePeriod, validationPeriod, selectValidation, failed, install, setInstall, ...data }) {
+export default function Settings({ defaultView, saveView, onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, preference, changePeriod, validationPeriod, selectValidation, failed, install, setInstall, ...data }) {
   const [checks, setChecks] = useState(false);
   return <div className="prefs">
     <div className="pref-heading"><h2>Settings</h2>
@@ -111,9 +112,26 @@ export default function Settings({ onSignOut, layout, dark, saveDark, hidden, sa
         <button aria-pressed={!checks} onClick={() => setChecks(false)}><Mark name="preferences" />Preferences</button>
         <button aria-pressed={checks} onClick={() => setChecks(true)}><Mark name="shield" />Data checks</button>
       </div>
-      {!checks && <p>{failed ? "Changes apply to this session only. Browser storage is unavailable." : "Preferences apply to this browser."}</p>}
+      {!checks && failed && <p role="status">Browser storage is unavailable. Changes apply to this session only.</p>}
     </div>
     {checks ? <DataChecks rows={data.rows} period={validationPeriod} onPeriod={selectValidation} /> : <>
+    <Group icon="startup" title="When you open GhanChi">
+      <div className="pref-defaults">
+        <div>
+          <Choice label="Default expense view" value={defaultView} change={saveView}
+            options={views.map(name=>[name,name,!available(name)])}/>
+          <p>Choose whose expenses open first on this device. Combined is read-only.</p>
+          {!available("Ghanishtha") && <p>Set a separate expense API URL to enable Ghanishtha and Combined.</p>}
+        </div>
+        <div>
+          <Choice label="Default viewing period" value={preference} change={changePeriod}
+            options={[["year","Latest year"],["month","Latest month"],["previous","Previous month"],["all","All time"]]}/>
+          <p>Dates follow the latest transaction in your selected view.</p>
+        </div>
+      </div>
+      {layout && <Switch label="Remember last page" value={layout.remember} save={layout.toggle}
+        description="Reopen the page you last visited." />}
+    </Group>
     <Group icon="sun" title="Appearance">
       <div className="pref-themes" role="group" aria-label="Theme">
         {[[false,"Light","sun"],[true,"Dark","moon"],["system","System","system"]].map(([value,label,icon]) =>
@@ -122,24 +140,19 @@ export default function Settings({ onSignOut, layout, dark, saveDark, hidden, sa
             <span><Mark name={icon} />{label}</span>
           </button>)}
       </div>
-      <p>System follows your device’s light and dark settings.</p>
+
       {layout && <>
+        <strong>Colour palette</strong>
         <div className="ds-palettes" role="group" aria-label="Colour palette">
           {["Forest","Midnight","Ocean","Graphite"].map(name=><button key={name} data-tone={name} aria-pressed={layout.palette===name} onClick={()=>layout.changePalette(name)}>{name}</button>)}
         </div>
         <Switch label="Compact layout" value={layout.compact} save={layout.density}
           description="Tighten spacing to fit more activity on screen." />
-        <Switch label="Remember last page" value={layout.remember} save={layout.toggle}
-          description="Start on the last page you visited in this browser." />
       </>}
-      <Choice label="Default viewing period" value={preference} change={changePeriod}
-        options={[["year","Latest year"],["month","Latest month"],["previous","Previous month"],["all","All time"]]}/>
-      <p>Applies to Overview, Cards, Analytics, Priorities and Advanced reports. Dates follow your latest transaction.</p>
     </Group>
     <Group icon="shield" title="Privacy">
-      <Switch label="Hide amounts" description="Mask amounts and rates on screen." value={hidden} save={saveHidden} />
-      <Switch label="Hide when away" description="Hide amounts when you switch tabs or minimize the app. Turn off Hide amounts to reveal them again." value={autoHide} save={saveAutoHide} />
-      <p>Labels and charts remain visible. These controls don’t restrict access to stored data or the API.</p>
+      <Switch label="Hide amounts" description="Hide amounts and rates. Charts and labels stay visible." value={hidden} save={saveHidden} />
+      <Switch label="Hide when away" description="Hide amounts when you switch tabs or minimize the app." value={autoHide} save={saveAutoHide} />
       <div className="pref-actions"><button onClick={onSignOut}>Sign out</button></div>
     </Group>
     <DataSettings key={data.savedAt} {...data} />

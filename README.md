@@ -60,11 +60,19 @@ return response;
 
 GhanChi rejects blank input and sends a POST with the UTF-8 passphrase encoded as raw Base64 text (`text/plain;charset=UTF-8`). Only a direct HTTP 200 grants access. Return 401 or 403 for an invalid passphrase. A 200 response containing an error message still grants access. Redirects, timeouts, and missing configuration block sign-in.
 
-After a successful sign-in the browser remembers access across reloads, tabs and restarts, with no automatic expiry. **Settings → Privacy → Sign out** clears the remembered sign-in and expense cache, and signs out other tabs on the same site. Clearing site data or changing either API URL also requires signing in again. If persistent storage is blocked, access lasts only for the current page. The app saves neither the passphrase nor its Base64 encoding.
+After a successful sign-in the browser remembers access across reloads, tabs and restarts, for seven days from the latest successful login. Reopening the app does not extend that period. Older sign-ins without a timestamp require a fresh login. **Settings → Privacy → Sign out** clears the remembered sign-in and expense cache, and signs out other tabs on the same site. Clearing site data or changing any API URL also requires signing in again. If persistent storage is blocked, access lasts only for the current page. The app saves neither the passphrase nor its Base64 encoding.
 
-The browser marker is editable and cannot be revoked by changing the passphrase on the Worker. Anyone using the same browser profile can view expenses until sign-out. Use a dedicated passphrase and avoid logging request bodies.
+The browser marker is editable and cannot be revoked by changing the passphrase on the Worker. Anyone using the same browser profile can view expenses until sign-out or expiry. Use a dedicated passphrase and avoid logging request bodies.
 
-This controls the dashboard UI only. Both Vite URLs are visible in built code. The expense endpoint must independently enforce authorization to protect its data. The existing local cache remains readable on the device until cleared.
+This controls the dashboard UI only. All configured URLs are visible in built code. Each expense endpoint must independently enforce authorization to protect its data. The existing local cache remains readable on the device until cleared.
+
+## Expense views
+
+Choose Chirag, Ghanishtha or Combined from the sidebar dropdown. On mobile, tap the name beneath GhanChi to open the view picker. **Settings → Preferences → Default expense view** sets the view for future visits in this browser. Chirag is the initial default. One sign-in opens all views.
+
+Set `VITE_API_URL` for Chirag and `VITE_GHANISHTHA_API_URL` for Ghanishtha in both the local environment and GitHub Actions variables. Each accepts its own Apps Script deployment URL ending in `/exec` or `/exec?type=allExpenses`. Missing or identical secondary URLs disable the additional views.
+
+Each person's data has its own 24-hour cache and permissions. Combined requires both sources, keeps matching transaction IDs distinct and labels payment sources with their owner. Refreshing Combined requests both sources. Combined has no write endpoint. Switch to the individual view to make changes.
 
 ## Google Sheets
 
@@ -75,6 +83,23 @@ This controls the dashboard UI only. Both Vite URLs are visible in built code. T
 Set VITE_API_URL in .env and in the GitHub Actions repository variables to the full Apps Script URL ending in `/exec?type=allExpenses`. Restart Vite after editing .env. No script changes are needed for this endpoint.
 
 The dashboard maps notes to description, type to category and source to payment. Empty notes use the category. Dates retain the day shown in the sheet. Totals use the original amounts and show cashback separately.
+
+### Managing transactions
+
+In **Transactions → Activity**, choose **Add** and use **Add another** to queue purchases. Expand a row and choose **Duplicate transaction** to start an editable purchase dated today in India, with cashback and refunds reset to zero. Review it individually or use **Add another** to build a batch. Expand a row for **Edit** or **Delete**. Submit that edit or confirm that deletion individually, or choose **Add to batch** to keep the row selected while you pick others. Choose **Review batch** to edit any remaining entries or confirm the selection. You can also start with **Select**. Drafts stay in memory until submitted or discarded. Leaving the page can discard them. Review each batch before submitting. Dates are fixed for existing purchases.
+
+The full Apps Script deployment must support the following operations on the same endpoint. The optional sample script below only supports reading expenses. A missing configuration leaves the app read-only.
+
+| Query type | Required flag in `configs` | Request |
+| --- | --- | --- |
+| `allExpenses` | `allowGet` | GET |
+| `addExpense` | `allowInsert` | POST an array of new expenses |
+| `editExpense` | `allowEdit` | POST an array of identifiers and changed fields |
+| `deleteExpense` | `allowDelete` | POST an array of identifiers |
+
+Only numeric 1 enables a write. Each submission sends one JSON array of up to 200 entries using a text/plain body. After successful writes the app refreshes the full list and cache. Partial responses keep failed entries for review. If the result is uncertain, check the sheet before resubmitting, especially for additions.
+
+**Deployment warning** — The browser sign-in and global flags do not authenticate requests to Apps Script. An anonymously accessible deployment accepts writes from anyone with the URL while the corresponding flags are enabled. Protect the endpoint before enabling writes on a public deployment. Cached expense data may remain readable until refresh or cache expiry.
 
 ### Optional setup for a new spreadsheet
 
@@ -100,5 +125,5 @@ An existing API may return an array or the following JSON object.
 ## GitHub Pages
 
 1. In the target GitHub repository, select **Settings → Pages → Source → GitHub Actions**.
-2. Under **Settings → Secrets and variables → Actions → Variables**, add `VITE_AUTH_API_URL` for sign-in and `VITE_API_URL` for expenses. Only the expense URL can be omitted for sample data. Never put passphrases or credentials in either variable.
+2. Under **Settings → Secrets and variables → Actions → Variables**, add `VITE_AUTH_API_URL` for sign-in, `VITE_API_URL` for Chirag and `VITE_GHANISHTHA_API_URL` for Ghanishtha. Never put passphrases or credentials in these variables.
 3. Push the project to main. The included workflow builds and deploys dist. Relative asset paths support repository subdirectories. Run the workflow again after changing the URL. Use the dashboard refresh button to see sheet edits immediately.

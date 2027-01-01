@@ -1,3 +1,4 @@
+import { BatchActions } from "../ExpenseBatch";
 import { useState } from "react";
 import { ListChecks, X } from "lucide-react";
 import { Sheet } from "./Controls";
@@ -5,7 +6,7 @@ import { rewardStats } from "../rewards";
 import { useMoney } from "../preferences";
 import PreviewList from "../PreviewList";
 
-export default function Selection({rows,toggle,clear}) {
+export default function Selection({rows,toggle,clear,manager}) {
   const {format}=useMoney();
   const [review,show]=useState(false);
   const stats=rewardStats(rows);
@@ -16,6 +17,7 @@ export default function Selection({rows,toggle,clear}) {
       </span>
     </button>
     <button aria-label="Exit selection" onClick={clear}><X size={20}/></button>
+    <BatchActions manager={manager} rows={rows}/>
     {review && <Sheet title={rows.length+" selected"} close={()=>show(false)}>
       <div className="gx-totals">
         {[["Gross spend",stats.spend],["Net spend",stats.cashNet],["Total cashback",stats.cashback],

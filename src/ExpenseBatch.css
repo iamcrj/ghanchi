@@ -1,0 +1,70 @@
+.gc .eb-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gc .eb-actions .eb-btn,.gc .eb-batch .eb-btn,.gc .gx-actions .eb-btn {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;
+  padding:8px 13px;border:1px solid var(--r-rule);border-radius:14px;font-size:13px;
+  color:var(--r-ink);background:var(--r-surface);font-weight:600;line-height:1.3;cursor:pointer
+}
+.gc .eb-btn:is(.primary,.danger) {color:var(--r-surface);background:var(--r-purple);border-color:transparent}
+.gc .eb-btn.delete {color:#a52433;background:#fff0ed;border-color:#ffdcd6}
+.gc .eb-btn.danger {color:white;background:#b22234}
+.gc .eb-btn:disabled {opacity:.48;cursor:default}
+.gc .gx-selection:has(.eb-actions) {flex-wrap:wrap;gap:6px}
+.gc .gx-selection .eb-actions {width:100%;justify-content:center}
+.gc .gx-selection .eb-btn {flex:1;min-height:38px}
+.gc .tx:has(.gx-selection .eb-actions) {padding-bottom:145px}
+.gc .gc-sheet:has(.eb-batch) {width:min(560px,96vw);max-height:92dvh}
+.gc .eb-batch,.gc .eb-editor,.gc .eb-fields {display:grid;gap:14px;grid-template-columns:minmax(0,1fr);font-size:14px}
+.gc .eb-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gc .eb-editor label,.gc .eb-editor .gc-choice {display:grid;gap:6px;color:var(--r-muted);font-size:12px;font-weight:600;min-width:0}
+.gc .eb-editor label input,.gc .eb-editor .gc-choice > button {font:inherit;font-size:16px;font-weight:500;width:100%;min-width:0;box-sizing:border-box}
+.gc .eb-editor .gc-choice > button {height:auto;min-height:46px;padding:8px 10px;border:1px solid var(--r-rule);background:var(--r-bg);font-size:14px}
+.gc .eb-editor .gc-choice > button span {white-space:normal;overflow-wrap:anywhere}
+.gc .eb-editor input:read-only {opacity:.7}
+.gc .eb-batch .eb-actions {position:sticky;bottom:0;padding:10px 0;background:var(--r-surface);justify-content:flex-end}
+.gc .eb-batch .eb-actions .primary {flex:1}
+.gc .eb-summary {background:var(--r-soft);border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gc .eb-summary strong {font-size:20px}
+.gc .eb-batch small,.gc .eb-batch p {display:block;font-size:13px;color:var(--r-muted);line-height:1.5;margin:0}
+.gc .eb-batch .eb-change {color:var(--r-purple);font-weight:600}
+.gc .eb-batch [role=alert] {padding:10px 12px;background:#fff0ed;color:#94202c;border-radius:12px}
+.gc .eb-list article {border-top:1px solid var(--r-rule);display:flex;align-items:center;gap:6px;padding:12px 0}
+.gc .eb-list article > div {flex:1;overflow-wrap:anywhere}
+.gc .eb-list article .eb-btn {width:38px;padding:0}
+.gc .eb-editor .eb-actions .eb-btn {padding-inline:10px;text-align:center}
+.gc .eb-batch .eb-actions .eb-btn {justify-content:center;white-space:normal;text-align:center}
+.gc .eb-batch .eb-actions .eb-btn svg {flex:none}
+.gc .eb-batch .eb-actions .eb-btn.primary {min-width:135px}
+.gc:has(.gx-selection) .gc-toast {display:none}
+@media(max-width:350px) {
+  .gc .eb-fields {grid-template-columns:minmax(0,1fr)}
+  .gc .eb-batch .eb-actions button {flex:1}
+}
+.gc .gx-selection.eb-select {padding:12px 14px;gap:5px}
+.gc .eb-select strong,.gc .eb-select small {width:100%;text-align:center;color:white}
+.gc .eb-select small {font-size:12px;opacity:.9}
+.gc .eb-select .eb-actions {margin-top:5px}
+.gc .eb-select .eb-actions .eb-btn {padding-inline:6px;font-size:12px}
+.gc .eb-select .eb-btn.primary {background:#d9f99d;color:#10392c}
+.gc .eb-batch .eb-actions:has(.queue) .eb-btn {flex:1;min-width:0;padding-inline:6px}
+
+/* Keep quick actions outside the summary so taps never toggle details or start a hold. */
+.gc .tx-ledger .eb-quick {display:none}
+@media (max-width:800px) {
+  .gc .tx-ledger div:has(> .eb-quick) {position:relative;--action-space:88px}
+  .gc .tx-ledger div:has(> .eb-quick > :only-child) {--action-space:44px}
+  .gc .tx-ledger .eb-quick {display:flex;position:absolute;top:10px;right:0}
+  .gc .tx-ledger .eb-quick button {
+    display:grid;place-items:center;width:44px;height:44px;padding:0;
+    background:transparent;border:0;color:var(--r-purple);border-radius:50%
+  }
+  .gc .tx-ledger .eb-quick .delete {color:#b52e42}
+  .dark .gc .tx-ledger .eb-quick .delete {color:#ff92a1}
+  .gc .tx-ledger .eb-quick button:is(:hover,:active) {background:var(--r-bg)}
+  .gc .tx-ledger details:has(+ .eb-quick) .gc-tools .eb-actions {display:none}
+  .gc .tx-ledger details:has(+ .eb-quick) > summary {grid-template-rows:minmax(44px,auto) auto;padding-top:10px}
+  .gc .tx-ledger details:has(+ .eb-quick) > summary > span:nth-child(2) {
+    grid-column:2/-1;padding-right:var(--action-space);overflow-wrap:anywhere
+  }
+  .gc .tx-ledger details:has(+ .eb-quick) > summary > svg:last-child {grid-area:2/3;justify-self:end}
+}
+.gc .tx .gc-tools .eb-duplicate {display:inline-flex;align-items:center;gap:6px;min-height:42px}

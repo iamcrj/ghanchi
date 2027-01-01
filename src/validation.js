@@ -1,6 +1,6 @@
 import { monthOf } from "./analytics.js";
 
-const allowed = {
+export const allowed = {
   Groceries: ["Online Groceries", "Offline Groceries"],
   Shopping: ["Online Shopping", "Offline Shopping"],
   Home: ["Rent", "Electricity", "Gas", "Maintenance"],

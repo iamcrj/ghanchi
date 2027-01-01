@@ -34,16 +34,27 @@ export function browserSignIn(authUrl, expenseUrl, basePath) {
   const endpoint = authEndpoint(authUrl);
   const key = "ghanchi:signin:v1:" + basePath;
   const scope = JSON.stringify([endpoint, expenseUrl || ""]);
+  const lifetime = 7 * 24 * 60 * 60 * 1000;
+  function expiresAt() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      const now = Date.now();
+      if (endpoint && saved?.scope === scope && Number.isSafeInteger(saved.signedAt)
+          && saved.signedAt <= now && now < saved.signedAt + lifetime)
+        return saved.signedAt + lifetime;
+    } catch { /* Missing or inaccessible session. */ }
+    return 0;
+  }
   return {
     key,
-    remembered() {
-      try { return !!endpoint && localStorage.getItem(key) === scope; }
-      catch { return false; }
-    },
+    expiresAt,
+    remembered: () => !!expiresAt(),
     remember() {
-      if (!endpoint) return;
-      try { localStorage.setItem(key, scope); }
+      if (!endpoint) return 0;
+      const signedAt = Date.now();
+      try { localStorage.setItem(key, JSON.stringify({scope, signedAt})); }
       catch { /* Private or restricted storage leaves this tab signed in only. */ }
+      return signedAt + lifetime;
     },
     forget() {
       try { localStorage.removeItem(key); }

@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  Columns2, Calculator, CreditCard, CalendarRange, Zap,
+  ChevronDown, UsersRound, LockKeyhole, Columns2, Calculator, CreditCard, CalendarRange, Zap, CirclePlus,
   LayoutDashboard,
   WalletCards,
   ArrowLeftRight,
@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { useSetting } from "../preferences";
+import { available, views } from "../expenses";
+import ExpenseBatch from "../ExpenseBatch";
+import { allowedAction } from "../batchRequests";
 import { format, monthOf, transaction } from "../analytics";
 import PeriodPicker from "./PeriodPicker";
 import { asFilters, defaultPeriod } from "../periods";
@@ -227,7 +230,7 @@ function ReportView({active,children}) {
   return seen && <Activity mode={active?"visible":"hidden"}>{children}</Activity>;
 }
 
-export default function Dashboard({ rows, changes, cardDetails, loading, error, savedAt, onRefresh, settings }) {
+export default function Dashboard({ apiUrl, rows, configs, afterWrite, changes, cardDetails, loading, error, savedAt, onRefresh, settings }) {
   const [remember, toggle] = useSetting("rememberPage", false);
   const [visited, visit] = useSetting("recentPages", []);
   const [collapsed, collapse] = useSetting("sidebar", false);
@@ -260,6 +263,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
   const [top, toTop] = useState(false);
   const scroll = useRef({}),
     pull = useRef(null),
+    writing = useRef(false),
     pending = useRef(false);
   const months = [...new Set(rows.map(monthOf))];
   const preferred = defaultPeriod(months, preference);
@@ -354,7 +358,8 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
     if (loading) pending.current = true;
     else if (pending.current) {
       pending.current = false;
-      if (!error) queueMicrotask(() => notify("Expenses refreshed"));
+      if (!error && !writing.current) queueMicrotask(() => notify("Expenses refreshed"));
+      writing.current=false;
     }
   }, [loading, error]);
   useEffect(() => {
@@ -380,6 +385,11 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
     },
   };
   const close = () => show("");
+  const writeBlocked = !!(loading || offline || error);
+  function refreshAfterWrite() {
+    writing.current = true;
+    afterWrite();
+  }
   function link(name, mobile = false) {
     const Icon = pages[name],
       active = name === view || (mobile && name === "More" && names.indexOf(view) > 4);
@@ -398,8 +408,16 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
       </button>
     );
   }
-  const brand = (
-    <div className="redesign-brand">
+  const {profile, defaultView, switchProfile} = settings;
+  const combined = profile === "Combined";
+  const profileTrigger = {
+    "aria-label": "Switch expense view · " + profile + (combined ? " · Read-only" : ""),
+    "aria-haspopup": "dialog",
+    "aria-expanded": !!panel.profileAnchor,
+    disabled: loading,
+    onClick: event => show({profileAnchor:event.currentTarget}),
+  };
+  const logo = (
       <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
         <path
           fill="currentColor"
@@ -407,9 +425,12 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
         />
         <circle cx="29" cy="12" r="4" fill="#ffcb70" />
       </svg>
-      <span>GhanChi</span>
-    </div>
   );
+  function avatar(name) {
+    return <i className="profile-avatar" aria-hidden="true" data-owner={name}>
+      {name === "Combined" ? <UsersRound size={18}/> : name[0]}
+    </i>;
+  }
   return (
     <Modern.Provider value={true}>
       <MerchantNavigation.Provider value={merchant=>go("Insights",{merchant})}>
@@ -444,7 +465,7 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
         >
           <aside>
             <div className="rail-brand">
-              {brand}
+              <div className="redesign-brand">{logo}<span>GhanChi</span></div>
               <button
                 aria-label="Toggle sidebar"
                 className="collapse-rail"
@@ -453,6 +474,11 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                 <PanelLeft size={17} />
               </button>
             </div>
+            <button className="profile-trigger" {...profileTrigger} title={profile + " · Switch expense view"}>
+              {avatar(profile)}
+              <span>{profile}<small>{combined ? "Read-only" : "Personal"}</small></span>
+              <ChevronDown size={16} aria-hidden="true"/>
+            </button>
             <nav aria-label="Sections">
               <small>Workspace</small>
               {["Overview", "Transactions", "Cards", "Recurring"].map((n) => link(n))}
@@ -467,7 +493,11 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
           </nav>
           <main className="gc-main">
             <div className="gc-head" data-view={view}>
-              {brand}
+              <button className="redesign-brand profile-mobile" {...profileTrigger}>
+                {logo}
+                <span>GhanChi<small>{combined && <LockKeyhole size={11} aria-hidden="true"/>}{profile}
+                  <ChevronDown size={13} aria-hidden="true"/></small></span>
+              </button>
               <h1>{view}</h1>
               {view === "Overview" && (
                 <div className="gc-line gc-toolbar">
@@ -514,6 +544,21 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                 </button>
               </div>
             </div>
+            {panel.profileAnchor && <Sheet title="Switch expense view" anchor={panel.profileAnchor} close={close}>
+              <div className="profile-options">
+                {views.map(name => (
+                  <button key={name} disabled={!available(name) || loading} aria-pressed={profile === name}
+                    onClick={()=>{close(); switchProfile(name)}}>
+                    {avatar(name)}
+                    <span>{name}{name === defaultView && <em>Default</em>}
+                      <small>{!available(name) ? "API not configured" : name === "Combined"
+                        ? "Both people · Read-only" : "Personal expenses"}</small>
+                    </span>
+                    {profile === name && <Check size={18} aria-hidden="true"/>}
+                  </button>
+                ))}
+              </div>
+            </Sheet>}
             {["Overview", "Advanced reports"].includes(view) && (
               <Toolbar chipsOnly rows={rows} filters={filters} update={set} />
             )}
@@ -530,8 +575,13 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
             {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{rememberPage("Overview",{...v,year:""});go("Overview");window.scrollTo(0,0)}} />}
             {panel === "filters" && <FilterPanel comparing={view === "Compare"} rows={rows} filters={filters} update={updateFilters} close={close} />}
             {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
+            {panel==="add" && <ExpenseBatch apiUrl={apiUrl} action="add" initial={[]} rows={rows} configs={configs}
+              cardDetails={cardDetails} blocked={writeBlocked} afterWrite={refreshAfterWrite} close={close}/>}
             {panel==="quick" && <Sheet title="Quick actions" close={close}>
               <div className="ds-quick">
+                {allowedAction(configs,"add") && <button disabled={writeBlocked || settings.hidden} onClick={()=>show("add")}>
+                  <CirclePlus aria-hidden="true"/><span>Add transactions</span>
+                </button>}
                 {["Calendar","Compare","Card assistant","Simulator"].map(name=>{
                   const Icon = pages[name];
                   return <button key={name} onClick={()=>go(name)}>
@@ -587,6 +637,9 @@ export default function Dashboard({ rows, changes, cardDetails, loading, error, 
                 {view === "Transactions" && (
                   <Transactions
                     rows={rows}
+                    {...{apiUrl,configs,cardDetails}}
+                    afterWrite={refreshAfterWrite}
+                    writeBlocked={writeBlocked}
                     defaultMonth=""
                     key={drill.id}
                     preset={activity || drill.params}

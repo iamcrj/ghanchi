@@ -2,9 +2,10 @@ import {useState} from "react";
 import {ArrowDownWideNarrow, CalendarDays, ChevronDown,
   IndianRupee, RotateCcw, Search, SlidersHorizontal, X} from "lucide-react";
 import {initial} from "./explorer";
-import {activityResults,clearCriteria,dateSelection,fields,statuses,statusSelection} from "./activityQuery.js";
+import {activityCredits,activityResults,clearCriteria,dateSelection,fields,statuses,statusSelection} from "./activityQuery.js";
 import {periodLabel} from "./periods";
-import {monthOf} from "./analytics";
+import {useMoney} from "./preferences";
+import {monthOf,summarize} from "./analytics";
 import {Choice, Sheet} from "./modern/Controls";
 import PeriodPicker from "./modern/PeriodPicker";
 import DimensionFields from "./DimensionFields";
@@ -15,6 +16,7 @@ const titles={dates:"Date range",criteria:"Filters",order:"Sort and group"};
 const transactionCount=n=>n.toLocaleString("en-IN")+" transaction"+(n===1?"":"s");
 
 function dateLabel(f,{limited,period}) {
+  if (["3m","6m","ytd"].includes(f.quick))return f.quick.toUpperCase();
   if (period) return periodLabel(period);
   if (limited || f.quick==="30") return "Last 30 days";
   if (f.start && f.start===f.end) return f.start;
@@ -31,10 +33,11 @@ function Dates({f,set,rows,result}) {
   if(months[1]) presets.push([months[1],periodLabel(months[1])]);
   presets.push([year,year]);
   if(months.some(m=>m.startsWith(previousYear))) presets.push([previousYear,previousYear]);
+  presets.push(["3m","3 months"],["6m","6 months"],["ytd","Year to date"]);
   const [picking,pick]=useState(!!result.period && !presets.some(([key])=>key===result.period));
   presets.push(["pick","Year and month"],["custom","Custom dates"]);
   const choose=(key,value)=>set(dateSelection(f,key,latest,value));
-  const selected = result.period || (result.limited ? "30" : f.start || f.end ? f.quick==="30"?"30":"custom" : f.quick || "all");
+  const selected = result.period || (result.limited ? "30" : f.start || f.end ? ["30","3m","6m","ytd"].includes(f.quick)?f.quick:"custom" : f.quick || "all");
   return <>
     <div className="af-presets">
       {presets.map(([key,name])=>
@@ -42,7 +45,7 @@ function Dates({f,set,rows,result}) {
           onClick={()=>{
             pick(key==="pick");
             if(key==="pick") choose(key,result.period || year);
-            else if(key==="all" || key==="30" || key==="custom") choose(key);
+            else if(["all","30","3m","6m","ytd","custom"].includes(key)) choose(key);
             else choose("pick",key);
           }}>{name}</button>)}
     </div>
@@ -58,51 +61,68 @@ function Dates({f,set,rows,result}) {
 }
 
 function Criteria({rows,f,set,result,context}) {
+  const {hidden}=useMoney();
   return <>
     <small className="af-scope"><CalendarDays/>{result.limited ? "Filters search all dates unless you choose a range." : dateLabel(f,result)}</small>
     <DimensionFields {...{rows,f,set,context}}/>
     <Choice label="Cashback and refunds" options={Object.entries(statuses)}
       value={result.status} change={status=>set(statusSelection(f,status))}/>
     <div className="af-block"><strong><IndianRupee/>Transaction amount</strong>
-      <div className="af-range">
+      {hidden ? <small>Show amounts to edit the range.</small> : <div className="af-range">
         {[["min","Minimum"],["max","Maximum"]].map(([key,name])=>
           <label key={key}>{name}<input type="text" inputMode="decimal" value={f[key]} placeholder={key==="min"?"0":"No limit"}
             onChange={e=>set({...f,[key]:e.target.value.replaceAll(",","")})}/></label>)}
-      </div>
+      </div>}
     </div>
   </>;
 }
 
-function FilterSheet({kind,rows,filters,context,apply,close}) {
+function FilterSheet({kind,rows,filters,context,apply,close,paidBack,recentActivity=[],recordActivity}) {
   const [draft,set]=useState(filters);
+  const [tab,selectTab]=useState(kind);
+  const {format}=useMoney();
   const result=activityResults(rows,draft,context);
+  const credits=activityCredits(paidBack,draft,result,rows[0]?.date);
+  const total=summarize(result.entries,credits);
   const [revision,resetPicker]=useState(0);
   const reset=()=>{
     resetPicker(n=>n+1);
-    if(kind==="order") set({...draft,sort:"new",group:"none"});
-    if(kind==="criteria") set(clearCriteria(statusSelection(draft,"all")));
-    if(kind==="dates") set({...dateSelection(draft,"",rows[0].date),explicit:false});
+    if(tab==="order") set({...draft,sort:"new",group:"none"});
+    if(tab==="criteria") set(clearCriteria(statusSelection(draft,"all")));
+    if(tab==="dates") set({...dateSelection(draft,"",rows[0].date),explicit:false});
   };
-  return <Sheet title={titles[kind]} close={close}>
+  return <Sheet title={titles[tab]} close={close}>
     <div className="af-sheet">
-      {kind==="dates" && <Dates key={revision} f={draft} {...{set,rows,result}}/>}
-      {kind==="criteria" && <Criteria key={revision} f={draft} {...{set,rows,result,context}}/>}
-      {kind==="order" && <>
+      <div className="ds-switch ux-filter-tabs">{Object.entries(titles).map(([k,title])=>
+        (k!=="dates" || (!context.subscriptions && rows.length>0)) && <button key={k} aria-pressed={tab===k} onClick={()=>selectTab(k)}>{title}</button>)}</div>
+      {tab==="criteria" && !!recentActivity.length && <div className="ux-recent">
+        <small>Recent filters</small>
+        {recentActivity.map((v,i)=><button key={i} onClick={()=>{set({...draft,...v});resetPicker(n=>n+1)}}>{[...fields.flatMap(k=>v[k]),v.status!=="all"?statuses[v.status]:""].filter(Boolean).join(" · ")}</button>)}
+      </div>}
+      {tab==="dates" && <Dates key={revision} f={draft} {...{set,rows,result}}/>}
+      {tab==="criteria" && <Criteria key={revision} f={draft} {...{set,rows,result,context}}/>}
+      {tab==="order" && <>
         <Choice label="Sort by" options={Object.entries(sorts)} value={draft.sort} change={sort=>set({...draft,sort})}/>
         <Choice label="Group by" options={Object.entries(groups)} value={draft.group} change={group=>set({...draft,group})}/>
       </>}
     </div>
     <div className="af-footer">
       {result.error && <p role="alert">{result.error}</p>}
+      {!result.error && <div className="overview-preview"><span>Gross {format(total.spend)}</span><strong>Net {format(total.cashNet)}</strong></div>}
       <button onClick={reset}>Reset</button>
       <button aria-live="polite" disabled={!!result.error}
-        onClick={()=>{apply(draft);close()}}>Show {transactionCount(result.entries.length)}</button>
+        onClick={()=>{
+          if(fields.some(k=>draft[k].length)||draft.status!=="all")
+            recordActivity?.(Object.fromEntries([...fields,"status"].map(k=>[k,draft[k]])));
+          apply(draft);close();
+        }}>Show {transactionCount(result.entries.length)}</button>
     </div>
   </Sheet>;
 }
 
-export default function ActivityFilters({filters:f,rows,result,context,apply}) {
+export default function ActivityFilters({filters:f,rows,result,context,apply,paidBack,recentActivity,recordActivity}) {
   const [panel,open]=useState("");
+  const {hidden}=useMoney();
   const [previous,undo]=useState(null);
   const update=next=>{undo(null);apply(next)};
   const chips=[];
@@ -114,7 +134,7 @@ export default function ActivityFilters({filters:f,rows,result,context,apply}) {
   if(f.priority) chip(f.priority,{priority:""});
   for(const key of fields) for(const value of f[key]) chip(value,{[key]:f[key].filter(v=>v!==value)});
   if(result.status!=="all") chip(statuses[result.status],statusSelection(f,"all"));
-  if(f.min!=="" || f.max!=="") chip(f.min!=="" && f.max!=="" ? "₹"+f.min+" – ₹"+f.max : f.min!==""?"From ₹"+f.min:"Up to ₹"+f.max,{min:"",max:""});
+  if(f.min!=="" || f.max!=="") chip(hidden ? "Amount range" : f.min!=="" && f.max!=="" ? "₹"+f.min+" – ₹"+f.max : f.min!==""?"From ₹"+f.min:"Up to ₹"+f.max,{min:"",max:""});
   const count=chips.length;
   const ordered=f.sort!=="new" || f.group!=="none";
   if(f.sort!=="new") chip(sorts[f.sort],{sort:"new"});
@@ -137,6 +157,6 @@ export default function ActivityFilters({filters:f,rows,result,context,apply}) {
         onClick={()=>{undo(f);apply({...initial,period:""})}}>Clear all</button>}
       {previous && <button onClick={()=>update(previous)}><RotateCcw/>Undo reset</button>}
     </div>
-    {panel && <FilterSheet kind={panel} rows={rows} context={context} filters={f} apply={update} close={()=>open("")}/>}
+    {panel && <FilterSheet {...{paidBack,recentActivity,recordActivity}} kind={panel} rows={rows} context={context} filters={f} apply={update} close={()=>open("")}/>}
   </div>;
 }

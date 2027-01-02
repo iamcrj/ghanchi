@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, CirclePlay, Columns2, Gift, ShoppingBag, Wallet, Store } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, CirclePlay, Columns2, Gift, ShoppingBag, Wallet, Store, Sparkles } from "lucide-react";
 import { breakdown, monthOf, summarize } from "../analytics";
 import { monthLabel } from "../reports";
 import { useMoney } from "../preferences";
@@ -25,7 +25,9 @@ export default function MonthlyStory({rows,month,go,drill}) {
   const back = ()=>set(Math.max(0,index-1));
   return <section className="gc-box month-story">
     <button disabled={!total.count||hidden} onClick={()=>set(0)}><CirclePlay/> {monthLabel(month)} recap <ArrowRight/></button>
+    <button onClick={()=>go("Monthly report",{month})}><Wallet/> Monthly report <ArrowRight/></button>
     <button onClick={()=>go("Compare")}><Columns2/> Compare periods <ArrowRight/></button>
+    <button disabled={hidden} onClick={()=>go("Financial Wrapped",{period:month})}><Sparkles/> Financial Wrapped <ArrowRight/></button>
     {page!==null && !hidden && <Sheet title={monthLabel(month)+" recap"} close={()=>set(null)}>
       <Swipe className="story-stage" left={next} right={back}>
         <div className="story-steps">{slides.map((s,i)=><i key={s[1]} data-filled={i<=index}/>)}</div>

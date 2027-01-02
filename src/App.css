@@ -125,3 +125,7 @@ time { text-align:right }
   .reward-filters { padding-inline:10px; gap:4px }
   .reward-filters button { padding-inline:7px; gap:3px; font-size:11px }
 }
+@media(prefers-reduced-motion:no-preference){
+  .app-loading .ux-logo {animation:gc-logo-in 1.4s ease-in-out infinite alternate}
+  @keyframes gc-logo-in {from{transform:scale(.92) rotate(-6deg);opacity:.7}to{transform:scale(1.05) rotate(4deg)}}
+}

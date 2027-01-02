@@ -18,7 +18,7 @@ import {
   mostUsedCard,
 } from "./cardStats.js";
 import PeriodPicker from "./modern/PeriodPicker";
-import { periodLabel } from "./periods";
+import { quickPeriod,periodLabel } from "./periods";
 import { useMoney } from "./preferences.js";
 import TransactionIcon from "./TransactionIcon.jsx";
 import "./Cards.css";
@@ -373,13 +373,17 @@ export function Cards({
     rememberSource?.(source);
   }
   const [order, setOrder] = useState("spend");
-  const month = period ?? defaultMonth;
-  const entries = rows.filter((r) => r.date.startsWith(month));
+  const [span,setSpan]=useState("");
+  const month = span ? "" : period ?? defaultMonth;
+  const range=span && rows.length ? quickPeriod(span,rows[0].date) : null;
+  const entries = rows.filter(r=>range ? r.date>=range.start && r.date<=range.end : r.date.startsWith(month));
+  const scopedGo=range && go ? (name,params)=>go(name,name==="Transactions"?{...params,...range}:params) : go;
   const picker = (
     <PeriodPicker
       value={month}
       months={months}
-      change={onPeriod || setPeriod}
+      change={v=>{setSpan("");(onPeriod||setPeriod)(v)}}
+      range={setSpan} windowLabel={span.toUpperCase()}
     />
   );
   const enabled = go && cards.size > 0;
@@ -390,7 +394,7 @@ export function Cards({
   );
   const [offset, setOffset] = useState("0");
   const sources = rankSources(entries);
-  const wallet = month ? rankSources(rows) : sources;
+  const wallet = month || range ? rankSources(rows) : sources;
   const choice =
     wallet.find((g) => g.name === selected) ||
     mostUsedCard(sources, cards) ||
@@ -425,7 +429,7 @@ export function Cards({
         <Statements {...{ rows, cards, go, today, offset, setOffset }} />
       )}
       {activeView === "By type" && (
-        <PaymentTypes {...{ entries, cards, month, go, picker }} />
+        <PaymentTypes {...{ entries, cards, month, picker }} go={scopedGo} />
       )}
       <Activity mode={activeView === "Wallet" ? "visible" : "hidden"}>
         {enabled && (
@@ -454,7 +458,7 @@ export function Cards({
                   wallet,
                   current,
                   setSelected,
-                  go,
+                  go:scopedGo,
                   month,
                   rewards,
                 }}
@@ -507,7 +511,7 @@ export function Cards({
           <Performance rows={active} card={detail} />
         </div>
         <div className="cc-divider">
-          All payment sources <span>{periodLabel(month)}</span>
+          All payment sources <span>{span.toUpperCase() || periodLabel(month)}</span>
         </div>
         <Suggestions rows={rows} />
         <div className="cc-grid">

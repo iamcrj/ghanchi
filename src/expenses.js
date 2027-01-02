@@ -146,7 +146,10 @@ export async function loadExpenses(signal, { view = "Chirag", forceRefresh = fal
     }
   });
   rows.sort((a,b) => b.date.localeCompare(a.date));
-  return { rows, paidBack:paidBack.sort((a,b)=>b.date.localeCompare(a.date)), savedAt:Math.min(...results.map(r => r.value.savedAt)),
+  const submissionHistory=results.flatMap((result,i)=>
+    (result.value.submissionHistory || []).map(item=>({...item,profile:sources[i]})))
+    .sort((a,b)=>b.time-a.time).slice(0,30);
+  return { rows, submissionHistory, paidBack:paidBack.sort((a,b)=>b.date.localeCompare(a.date)), savedAt:Math.min(...results.map(r => r.value.savedAt)),
     metadata:{count:rows.length, cardDetails, configSavedAt:Math.min(...results.map(r=>r.value.metadata.configSavedAt)), configs:{allowGet:1, allowInsert:0, allowEdit:0, allowDelete:0}} };
 }
 
@@ -185,7 +188,13 @@ async function loadPerson(person, apiUrl, signal, forceRefresh, refreshConfig, m
 function prepare(data,savedAt,configuration) {
   const {dataConfigs,cardConfigs,categories,subCategories,paymentSources}=configuration.data;
   const rows=parseExpenses(data,cardConfigs);
-  return {rows,paidBack:parsePaidBack(data?.moneybacks),savedAt,metadata:{
+  const submissionHistory=Array.isArray(data?.submissionHistory) ? data.submissionHistory
+    .filter(h=>h && ["add","edit","delete"].includes(h.action) && Number.isSafeInteger(h.time) &&
+      h.time>0 && h.time<=8640000000000000 && Number.isInteger(h.count) && h.count>0 && h.count<=200 &&
+      Number.isInteger(h.saved) && h.saved>=0 && h.saved<=h.count)
+    .map(({action,time,count,saved})=>({action,time,count,saved}))
+    .sort((a,b)=>b.time-a.time).slice(0,30) : [];
+  return {rows,submissionHistory,paidBack:parsePaidBack(data?.moneybacks),savedAt,metadata:{
     count:rows.length, updatedAt:data?.updatedAt, configSavedAt:configuration.savedAt,
     configs:{...dataConfigs,categories,subCategories,paymentSources}, cardDetails:cardConfigs,
   }};

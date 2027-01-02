@@ -1,3 +1,4 @@
+import MerchantCompare from "./modern/MerchantCompare";
 import PeriodPicker from "./modern/PeriodPicker";
 import { periodLabel } from "./periods";
 import { dailyStats, reportPeriod } from "./insightStats";
@@ -179,7 +180,7 @@ function Changes({rows,credits,month,latest,openMerchant}) {
   </>;
 }
 
-function Merchants({rows,selected,choose,go,period}) {
+function Merchants({rows,selected,choose,go,period,peers,savePeers,compareOpen,toggleCompare}) {
   const {format,percent} = useMoney();
   const [metric,setMetric] = useState("spend");
   const merchants = breakdown(rows.filter(r=>r.merchant),"merchant").map(g=>g.name);
@@ -196,12 +197,13 @@ function Merchants({rows,selected,choose,go,period}) {
       chart={<ProfileChart title="Recent spending" items={g.monthly.slice(0,3).reverse().map(m=>[monthLabel(m.name),m.spend])}/>}>
       {count(g.count)} · Last purchase {g.last}
     </Hero>
+    {go && <MerchantCompare open={compareOpen} toggle={toggleCompare} rows={rows} merchant={g} merchants={merchants} period={period} go={go} selected={peers} remember={savePeers}/>}
     <div className="si-grid" key={name}>
       <Panel title="Purchase history" icon="Merchants">
         <Stats items={[
           ["Net spend",format(g.cashNet)],["Cashback",format(g.cashback)],["Average purchase",format(average(g))],
           ["Transactions / month",(g.count/g.months).toFixed(1)],["Average gap",g.gap === null ? "—" : g.gap.toFixed(1)+" days"],
-          ["Most used source",g.source.name],
+          ["First purchase",g.purchases.at(-1).date],["Last purchase",g.last],["Most used source",g.source.name],
           ["Days since purchase",Math.max(0,gapDays(indiaDate(),g.last))],
         ]}/>
         {go && <button className="ds-action" onClick={()=>go("Transactions",{period,merchant:[name]})}>View {count(g.count)}</button>}
@@ -227,6 +229,7 @@ function Merchants({rows,selected,choose,go,period}) {
       </Panel>
       <Panel title="Monthly trend" icon="Changes">
         <Pick label="Measure" value={metric} change={setMetric} options={[["spend","Gross spend"],["average","Average purchase"],["count","Transaction count"]]}/>
+        {g.frequency && <p>Through day {g.frequency.days} · {count(g.frequency.current)} in {monthLabel(g.frequency.month)} vs {count(g.frequency.before)} in {monthLabel(g.frequency.previous)}.</p>}
         {metric==="count" ? <PreviewList items={g.monthly}>{m=><div className="si-line" key={m.name}>{monthLabel(m.name)}<b>{m.count}</b></div>}</PreviewList> :
           <Bars items={g.monthly.map(m=>[monthLabel(m.name),metric==="average" ? average(m) : m.spend,count(m.count)])}/>}
       </Panel>
@@ -417,7 +420,7 @@ export default function SpendingInsights({rows,credits,months,go,initialMerchant
     {go&&tab==="Changes"&&<Pulse rows={rows} month={month} last={rows[0].date} go={go} openMerchant={openMerchant}/>}
     {go&&tab==="Changes"&&<Feed rows={rows} month={month} latest={rows[0].date} go={go}/>}
     {tab==="Changes" && <Changes credits={credits} rows={rows} latest={rows[0]} month={month} openMerchant={openMerchant}/>}
-    {tab==="Merchants" && <Merchants key={month} period={month} go={go} rows={entries} selected={merchant} choose={openMerchant}/>}
+    {tab==="Merchants" && <Merchants compareOpen={!!state.compareOpen} toggleCompare={compareOpen=>update({compareOpen})} peers={state.peers} savePeers={peers=>update({peers})} key={month} period={month} go={go} rows={entries} selected={merchant} choose={openMerchant}/>}
     {tab==="Habits" && month.length!==7 && <AnnualHabits rows={rows} period={month} choose={openMerchant}/>}
     {tab==="Habits" && month.length===7 && <Habits choose={openMerchant} rows={rows} latest={rows[0]} month={month}/>}
     {tab==="Priorities" && <Priorities openTransactions={openTransactions} rows={rows} months={months} month={month}/>}

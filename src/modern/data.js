@@ -36,6 +36,7 @@ export function recapMonth(month, latestDate) {
 }
 
 export function periodRows(rows, filters) {
+  if(filters.window)return rows.filter(r=>r.date>=filters.window.start && r.date<=filters.window.end);
   const prefix = filters.month || filters.year;
   return prefix ? rows.filter(row => row.date.startsWith(prefix)) : rows;
 }
@@ -56,10 +57,11 @@ export function changeFilter(filters, key, value) {
 
 export function ledgerFilters(filters, extra = {}) {
   return {
-    period: filters.month,
+    period: filters.window ? "" : filters.month,
     ...selectedValues(filters),
+    ...(filters.window && !extra.period && !extra.start && !extra.end ? {start:filters.window.start,end:filters.window.end,quick:filters.window.label.toLowerCase()} : {}),
     ...extra,
-    ...(filters.year && !filters.month && !extra.period
+    ...(filters.year && !filters.window && !filters.month && !extra.period
       ? {start: extra.start || filters.year + "-01-01", end: extra.end || filters.year + "-12-31"}
       : {}),
   };

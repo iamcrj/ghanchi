@@ -1,0 +1,113 @@
+.gc dialog.vis-panel {position:relative;inset:auto;margin:0;width:100%;max-width:none;max-height:none;overflow:visible;color:var(--r-ink);font:inherit;container-type:inline-size}
+.gc dialog.vis-panel:modal {position:fixed;inset:0;height:100dvh;overflow:auto;border:0;border-radius:0;overscroll-behavior:contain;padding:clamp(14px,3vw,42px) max(14px,calc((100vw - 1320px)/2)) max(24px,env(safe-area-inset-bottom))}
+body:has(.vis-panel:modal) {overflow:hidden}
+.vis-panel .vis-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border-radius:18px;background:var(--r-bg);padding:5px}
+.gc .vis-tabs button,.gc .vis-panel .vis-link,.gc .vis-title button,.gc .vis-detail button,.gc .vis-player button {display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:13px;font-weight:620;color:var(--r-purple);border-radius:13px}
+.gc .vis-tabs button {color:var(--r-muted)}
+.gc .vis-tabs button[aria-pressed=true] {background:var(--pine,#114235);color:#fff;box-shadow:0 3px 9px #0e332324}
+.gc .vis-title {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:22px 0}
+.gc .vis-title h2 {font-size:clamp(19px,2.4cqw,27px);letter-spacing:-.04em;margin:3px 0 0}
+.gc .vis-title button {flex-shrink:0;padding:0 13px;background:var(--r-soft)}
+.vis-panel small {font-size:12px;color:var(--r-muted);line-height:1.5}
+.vis-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:24px;align-items:start}
+.vis-body>.ds-calendar {grid-column:1/-1;margin:auto;width:100%}
+.vis-inspect {display:grid;gap:12px;min-width:0}
+.gc .vis-inspect h3 {font-size:14px;margin:8px 0 0}
+.vis-detail {display:grid;gap:5px;background:var(--r-soft);border-radius:18px;padding:18px;color:var(--r-ink);overflow-wrap:anywhere}
+.vis-detail>span {font-weight:620}
+.vis-detail strong {letter-spacing:-.045em;font-size:clamp(20px,2.5cqw,30px)}
+.gc .vis-detail .vis-link {margin-top:8px;background:var(--r-surface)}
+.vis-list {display:grid;gap:2px;max-height:308px;overflow:auto}
+.gc .vis-list button {display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border-radius:11px;font-size:13px;min-height:43px}
+.vis-list i {display:block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.vis-list b {margin-left:auto;font-size:12px;white-space:nowrap}
+.gc .vis-list button:is(:hover,[aria-pressed=true]) {background:var(--r-bg);color:var(--r-purple)}
+.vis-chart {min-width:0;display:grid;gap:12px}
+.vis-headings {display:flex;justify-content:space-between;font-size:12px;font-weight:650;color:var(--r-muted);text-align:center}
+.vis-headings span {width:36%}
+.vis-flow {position:relative;isolation:isolate}
+.vis-flow svg {position:absolute;inset:0;cursor:pointer}
+.vis-flow g:hover path:first-child {opacity:1}
+.gc .vis-flow .vis-node {position:absolute;translate:-50% -50%;width:27%;max-width:145px;min-height:40px;padding:4px 6px;border:1px solid var(--r-rule);border-left:4px solid var(--ink);border-radius:10px;box-shadow:0 3px 8px #0a2c2110;background:var(--r-surface);color:var(--r-ink);font-size:clamp(11px,1.25cqw,14px);font-weight:620;text-align:center;line-height:1.18}
+.gc .vis-flow .vis-node[aria-pressed=true] {outline:2px solid var(--ink)}
+.vis-tiles,.vis-bubbles {position:relative;aspect-ratio:1.25;width:100%;margin:auto}
+.vis-bubbles {aspect-ratio:1;max-width:min(100%,max(440px,61dvh))}
+.vis-panel:modal .vis-bubbles {max-width:min(100%,73dvh)}
+.gc .vis-body :is(.vis-tiles,.vis-bubbles) button {display:grid;place-items:center;position:absolute;overflow:hidden;background:var(--ink);border:2px solid var(--r-surface);border-radius:15px;container-type:size;color:white;text-align:center}
+.gc .vis-body .vis-bubbles button {border-radius:50%;border-width:1px;background:radial-gradient(circle at 32% 18%,#ffffff22,transparent 62%),var(--ink)}
+.gc .vis-body :is(.vis-tiles,.vis-bubbles) button:is(:hover,[aria-pressed=true],:focus-visible) {box-shadow:inset 0 0 0 3px #d7fc91}
+.gc .vis-body :is(.vis-tiles,.vis-bubbles) button span {display:grid;width:100cqw;gap:4px;overflow:hidden;padding:0 5px}
+.gc .vis-body .vis-bubbles button span {width:84cqw}
+.vis-chart button span b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.025em;font-size:clamp(11px,min(13cqw,21cqh),24px)}
+.vis-chart button span em {font-size:clamp(11px,11cqw,16px);font-style:normal}
+@container (max-width:75px) or (max-height:46px) {
+ .vis-chart button span em {display:none}
+}
+@container (max-width:42px) or (max-height:19px) {
+ .gc .vis-body :is(.vis-tiles,.vis-bubbles) button span {display:none}
+}
+.vis-timeline {grid-column:1/-1;display:grid;gap:15px;min-width:0}
+.vis-readout,.vis-caption,.vis-axis {display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.vis-readout {padding:16px 18px;background:var(--r-soft);border-radius:15px;color:var(--r-purple);font-weight:640}
+.vis-readout b {font-size:clamp(21px,3.4cqw,35px);letter-spacing:-.045em}
+.vis-race {position:relative}
+.gc .vis-race button {position:absolute;inset:0 0 auto;width:100%;display:grid;align-items:center;grid-template-columns:minmax(95px,18%) minmax(0,1fr) auto;gap:10px;height:47px;font-size:14px}
+.vis-race button:disabled {pointer-events:none}
+.vis-race b {min-width:120px;text-align:right;font-size:13px}
+.vis-race i,.vis-race em {background:var(--r-bg);height:22px;border-radius:0 8px 8px 0;display:block}
+.vis-race button:hover em {filter:brightness(1.2)}
+.vis-player {display:flex;gap:8px;align-items:center}
+.gc .vis-player button {min-width:44px;background:var(--r-soft)}
+.gc .vis-player button:first-child {background:var(--pine,#114235);color:white}
+.vis-player svg {width:18px}
+.gc .vis-player input[type=range] {flex:1;width:0;min-width:0;accent-color:var(--r-purple);height:38px;cursor:pointer;padding:0}
+.vis-curve {position:relative;margin:6px 10px 6px 56px;height:clamp(210px,35dvh,460px);touch-action:pan-y;cursor:crosshair;color:var(--r-purple);background:none}
+.vis-panel:modal .vis-curve {height:48dvh}
+.vis-curve svg {height:100%;width:100%;overflow:visible}
+.vis-curve i {position:absolute;translate:-50% -50%;height:16px;width:16px;border:3px solid var(--r-surface);border-radius:50%;background:currentColor;box-shadow:0 0 0 5px var(--r-soft);pointer-events:none}
+.vis-axis {color:var(--r-muted);font-size:12px}
+@container (max-width:760px){
+ .vis-panel .vis-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .vis-body {grid-template-columns:minmax(0,1fr);gap:14px}
+ .gc .vis-title {padding:16px 0}
+ .vis-tiles {aspect-ratio:1}
+ .vis-inspect {gap:6px}
+ .gc .vis-race button {font-size:12px;gap:6px}
+ .vis-race b {min-width:0;font-size:11px}
+ .gc .vis-race button {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:23px 11px;gap:4px}
+ .vis-race i {grid-row:2;grid-column:1/-1}
+ .vis-race i,.vis-race em {height:11px}
+ .vis-race b {grid-row:1;grid-column:2}
+}
+@container (max-width:410px){
+ .gc .vis-tabs button {font-size:11px;flex-direction:column;gap:4px;min-height:54px}
+ .gc .vis-flow .vis-node {width:30%;font-size:10px;padding:3px;min-height:38px;border-left-width:3px}
+ .vis-headings {font-size:10px}
+ .vis-chart {gap:2px}
+ .vis-player {gap:4px}
+ .vis-detail {padding:14px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .vis-flow svg {animation:vis-reveal .85s cubic-bezier(.2,.7,.3,1)}
+ .vis-flow path,.gc .vis-flow .vis-node {transition:opacity .25s,stroke-width .25s}
+ .vis-tiles button,.vis-bubbles button {animation:vis-in .45s var(--delay) backwards}
+ .vis-body {animation:vis-in .25s ease-out}
+ .vis-curve svg {animation:vis-reveal .75s ease-out}
+ @keyframes vis-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+ @keyframes vis-in {from{opacity:0;scale:.975}}
+}
+.gc .vis-race button {background:var(--r-surface)}
+.vis-race button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc .vis-race button:focus-visible {z-index:1}
+@media(prefers-reduced-motion:no-preference){
+ .gc .vis-race button {transition:transform .48s cubic-bezier(.35,.05,.25,1)}
+ .vis-race em {transition:width .48s ease}
+}
+@container (max-width:410px){
+ .gc .vis-body .vis-bubbles button span b {font-size:clamp(10px,11cqw,16px)}
+ .gc .vis-flow .vis-node {width:28%}
+}
+
+.vis-curve small {position:absolute;right:0;width:100%;border-top:1px dashed var(--r-rule);pointer-events:none;line-height:0;text-indent:-54px;font-size:11px;z-index:-1}
+.vis-curve {isolation:isolate}
+.vis-panel:modal .vis-title {position:sticky;top:0;background:var(--r-surface);z-index:2}

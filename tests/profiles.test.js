@@ -199,3 +199,19 @@ test("Paid Back is cached per profile and Combined keeps both entries outside ex
   assert.deepEqual((await load("Chirag")).paidBack,first.paidBack);
   assert.equal(reads,2);
 });
+
+test("Combined submission history keeps validated batch totals in time order by profile",async t=>{
+  t.mock.method(globalThis,"fetch",async url=>{
+    const payload=await response(url).json();
+    if(payload.expenses) payload.submissionHistory=[
+      {time:url===urls.Chirag?1:2,action:"edit",count:3,saved:2,notes:"ignored"},
+      {time:3,action:"delete",count:1,saved:2},null
+    ];
+    return Response.json(payload);
+  });
+  const {submissionHistory}=await load("Combined",true);
+  assert.deepEqual(submissionHistory,[
+    {profile:"Ghanishtha",time:2,action:"edit",count:3,saved:2},
+    {profile:"Chirag",time:1,action:"edit",count:3,saved:2}
+  ]);
+});

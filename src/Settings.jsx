@@ -112,7 +112,7 @@ function Install({ install, setInstall }) {
   </Group>;
 }
 
-export default function Settings({ defaultView, saveView, onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, preference, changePeriod, validationPeriod, selectValidation, failed, install, setInstall, ...data }) {
+export default function Settings({ defaultView, saveView, onSignOut, layout, dark, saveDark, hidden, saveHidden, autoHide, saveAutoHide, idleMinutes,saveIdle, preference, changePeriod, validationPeriod, selectValidation, failed, install, setInstall, ...data }) {
   const [checks, setChecks] = useState(false);
   return <div className="prefs">
     <div className="pref-heading"><h2>Settings</h2>
@@ -143,7 +143,10 @@ export default function Settings({ defaultView, saveView, onSignOut, layout, dar
     <Group icon="sun" title="Appearance">
       <div className="pref-themes" role="group" aria-label="Theme">
         {[[false,"Light","sun"],[true,"Dark","moon"],["system","System","system"]].map(([value,label,icon]) =>
-          <button key={label} className={"preview-" + icon} aria-pressed={dark === value} onClick={() => saveDark(value)}>
+          <button key={label} className={"preview-" + icon} aria-pressed={layout?.palette!=="OLED" && dark === value} onClick={() => {
+            if(layout?.palette==="OLED")layout.changePalette("Forest");
+            saveDark(value);
+          }}>
             <span className="pref-preview" aria-hidden="true"><i /><i /><i /></span>
             <span><Mark name={icon} />{label}</span>
           </button>)}
@@ -152,15 +155,18 @@ export default function Settings({ defaultView, saveView, onSignOut, layout, dar
       {layout && <>
         <strong>Colour palette</strong>
         <div className="ds-palettes" role="group" aria-label="Colour palette">
-          {["Forest","Midnight","Ocean","Graphite"].map(name=><button key={name} data-tone={name} aria-pressed={layout.palette===name} onClick={()=>layout.changePalette(name)}>{name}</button>)}
+          {["Forest","Midnight","Ocean","Graphite","Aurora","Sand","OLED"].map(name=><button key={name} data-tone={name} aria-pressed={layout.palette===name} onClick={()=>layout.changePalette(name)}>{name}</button>)}
         </div>
+        {layout.palette==="OLED" && <p>OLED uses a black background. Choose an appearance above to return to Forest.</p>}
         <Switch label="Compact layout" value={layout.compact} save={layout.density}
           description="Tighten spacing to fit more activity on screen." />
       </>}
     </Group>
     <Group icon="shield" title="Privacy">
-      <Switch label="Hide amounts" description="Hide amounts and rates. Charts and labels stay visible." value={hidden} save={saveHidden} />
+      <Switch label="Hide amounts" description="Hold a masked summary amount to reveal it until you release." value={hidden} save={saveHidden} />
       <Switch label="Hide when away" description="Hide amounts when you switch tabs or minimize the app." value={autoHide} save={saveAutoHide} />
+      <Choice label="Hide amounts after inactivity" value={idleMinutes} change={saveIdle}
+        options={[[0,"Off"],[1,"1 minute"],[5,"5 minutes"],[15,"15 minutes"],[30,"30 minutes"]]}/>
       <div className="pref-actions"><button onClick={onSignOut}>Sign out</button></div>
     </Group>
     <DataSettings key={data.savedAt} {...data} />

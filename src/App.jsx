@@ -60,6 +60,7 @@ function Workspace({onSignOut}) {
   const [hidden, saveHidden, privacyFailed] = useSetting("privacy", false);
   const [dark, saveDark, themeFailed] = useSetting("dark", false);
   const [autoHide, saveAutoHide, autoFailed] = useSetting("autoHide", false);
+  const [idleMinutes,saveIdle,idleFailed]=useSetting("privacyIdle",0);
   const [install, setInstall] = useState(null);
 
   useEffect(() => {
@@ -73,6 +74,37 @@ function Workspace({onSignOut}) {
   }, [dark]);
 
   useEffect(() => {
+    if(!idleMinutes || hidden)return;
+    let timer;
+    function reset(){
+      clearTimeout(timer);
+      timer=setTimeout(()=>saveHidden(true),idleMinutes*60000);
+    }
+    const events=["pointerdown","keydown","scroll","touchstart"];
+    events.forEach(event=>window.addEventListener(event,reset,{passive:true,capture:true}));
+    reset();
+    return ()=>{
+      clearTimeout(timer);
+      events.forEach(event=>window.removeEventListener(event,reset,true));
+    };
+  },[idleMinutes,hidden,saveHidden]);
+
+  useEffect(()=>{
+    function cover(){document.documentElement.classList.add("ux-away")}
+    function reveal(){document.documentElement.classList.remove("ux-away")}
+    function visibility(){if(document.hidden)cover();else reveal()}
+    window.addEventListener("blur",cover);
+    window.addEventListener("focus",reveal);
+    document.addEventListener("visibilitychange",visibility);
+    return ()=>{
+      reveal();
+      window.removeEventListener("blur",cover);
+      window.removeEventListener("focus",reveal);
+      document.removeEventListener("visibilitychange",visibility);
+    };
+  },[]);
+
+  useEffect(()=>{
     if (!autoHide || hidden) return;
     function conceal() {
       if (document.hidden) saveHidden(true);
@@ -97,8 +129,8 @@ function Workspace({onSignOut}) {
 
   const submissions = useSubmissions(profile);
   const settings = { profile, switchProfile, defaultView, saveView, onSignOut, hidden, saveHidden,
-    dark, saveDark, autoHide, saveAutoHide, install, setInstall,
-    failed: viewFailed || privacyFailed || themeFailed || autoFailed };
+    dark, saveDark, autoHide, saveAutoHide, idleMinutes,saveIdle, install, setInstall,
+    failed: viewFailed || privacyFailed || themeFailed || autoFailed || idleFailed };
   return <Expenses key={profile} settings={settings} submissions={submissions}/>;
 }
 
@@ -158,7 +190,7 @@ function Expenses({settings,submissions}) {
         </details> : <button onClick={()=>refresh()}>Retry</button>}
         {Object.keys(endpoints).filter(name=>name!==profile && available(name)).map(name=>
           <button key={name} onClick={()=>switchProfile(name)}>View {name}</button>)}<button onClick={onSignOut}>Sign out</button></main> :
-      !rows ? <main className="wrap app-loading" role="status"><img src="./mark.svg" width="42" alt="" /> Loading expenses…<div className="gc-loading" /></main> :
+      !rows ? <main className="wrap app-loading" role="status"><img className="ux-logo" src="./mark.svg" width="52" alt="" /> Loading expenses…<div className="gc-loading" /></main> :
       <Suspense fallback={<div className="gc-loading"/>}><Dashboard
         rows={rows}
         paidBack={expenses.paidBack}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { Maximize2, ChartNoAxesColumn, ArrowUpRight } from "lucide-react";
 import { useMoney } from "../preferences";
 import { monthLabel } from "../reports";
@@ -18,6 +18,48 @@ const colors = [
   "#99916f",
   "#446a78",
 ];
+
+const ChartFocus=createContext(false);
+
+function ZoomArea(props) {
+  const full=useContext(ChartFocus);
+  const [zoom,setZoom]=useState(1);
+  const plot=useRef(null);
+  const pinch=useRef(null);
+  const center=useRef(null);
+  function scale(next,x){
+    const el=plot.current;
+    const offset=x==null?el.clientWidth/2:x-el.getBoundingClientRect().left;
+    center.current={fraction:(el.scrollLeft+offset)/el.scrollWidth,offset};
+    setZoom(Math.min(3,Math.max(1,next)));
+  }
+  useLayoutEffect(()=>{
+    if(!plot.current || !center.current)return;
+    plot.current.scrollLeft=center.current.fraction*plot.current.scrollWidth-center.current.offset;
+  },[zoom]);
+  if(!full)return <Area {...props}/>;
+  return <>
+    <div className="zoom-tools">
+      <button aria-label="Zoom out" disabled={zoom<=1} onClick={()=>scale(zoom-.5)}>−</button>
+      <button aria-label="Reset zoom" onClick={()=>scale(1)}>{Math.round(zoom*100)}%</button>
+      <button aria-label="Zoom in" disabled={zoom>=3} onClick={()=>scale(zoom+.5)}>+</button>
+    </div>
+    <div ref={plot} className="zoom-plot"
+      onTouchStart={e=>{
+        if(e.touches.length!==2)return;
+        const [a,b]=e.touches;
+        pinch.current={distance:Math.max(1,Math.abs(a.clientX-b.clientX)),zoom};
+      }}
+      onTouchMove={e=>{
+        if(!pinch.current || e.touches.length!==2)return;
+        const [a,b]=e.touches;
+        scale(pinch.current.zoom*Math.abs(a.clientX-b.clientX)/pinch.current.distance,(a.clientX+b.clientX)/2);
+      }}
+      onTouchCancel={()=>{pinch.current=null}} onTouchEnd={()=>{pinch.current=null}}>
+      <div style={{width:zoom*100+"%"}}><Area {...props}/></div>
+    </div>
+  </>;
+}
 
 function Area({ series, values, average, mean }) {
   const { format } = useMoney();
@@ -64,6 +106,7 @@ function Area({ series, values, average, mean }) {
         }}
         onPointerMove={locate}
       >
+        {index!==null && <i aria-hidden="true" className="mr-cross" style={{top:coords[active][1]+"%"}}/>}
         {ticks.map((v, i) => (
           <div key={i} className="axis" style={{ top: (100 * i) / (ticks.length - 1) + "%" }}>
             <span>₹{label.format(v / 100)}</span>
@@ -212,7 +255,7 @@ function ChartPanel({name,type,children}) {
   const [full,set]=useState(false);
   return <section className={"gc-box "+type}>
     {full ? <Sheet title={name} close={()=>set(false)}>
-      <div className="ds-focus">{children}</div>
+      <div className="ds-focus"><ChartFocus.Provider value={true}>{children}</ChartFocus.Provider></div>
     </Sheet> : children}
     <button className="gc-link ds-expand" onClick={()=>set(true)} aria-label={"Expand "+name}><Maximize2 size={15}/> Focus</button>
   </section>;
@@ -280,7 +323,7 @@ function Trend({ series, rows, asOf, go }) {
       ) : (
         <>
           {mode === "Trend" ? (
-            <Area {...{ series, values, average, mean }} />
+            <ZoomArea {...{ series, values, average, mean }} />
           ) : (
             <div className="gc-bars">
               {average && mode === "Monthly" && (

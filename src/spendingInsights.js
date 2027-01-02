@@ -91,7 +91,15 @@ export function merchantProfile(rows, merchant) {
     .filter(s => s.cashback > 0).sort((a,b) => b.cashback/b.spend - a.cashback/a.spend)[0];
   const category = breakdown(purchases,"category")[0].name;
   const peers = breakdown(rows.filter(r => r.category === category && r.merchant), "merchant");
-  return { purchases, ...summarize(purchases), last, months, source:sources[0], best, category, peers,
+  const latest=rows.reduce((a,b)=>a.date>b.date?a:b);
+  const month=monthOf(latest), previous=shiftMonth(month,-1);
+  const days=Math.min(dayOf(latest),daysIn(previous));
+  const frequency=rows.some(r=>r.date<=previous+"-01") ? {
+    month, previous, days,
+    current:purchases.filter(r=>monthOf(r)===month && dayOf(r)<=days).length,
+    before:purchases.filter(r=>monthOf(r)===previous && dayOf(r)<=days).length
+  } : null;
+  return { name:merchant, frequency, purchases, ...summarize(purchases), last, months, source:sources[0], best, category, peers,
     gap: purchases.length > 1 ? (Date.parse(last)-Date.parse(first))/86400000/(purchases.length-1) : null,
     monthly: breakdown(purchases.map(r => ({...r,month:monthOf(r)})), "month").sort((a,b) => b.name.localeCompare(a.name)) };
 }

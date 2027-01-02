@@ -2,12 +2,33 @@ import { Children, useContext, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 import { Modern } from "./context";
 
-export function Sheet({ title, close, children, anchor }) {
+export function Sheet({ title, close, children, anchor, origin }) {
   const ref = useRef(null),
-    start = useRef(0);
+    drag = useRef(null);
+  function finish(e){
+    if(!drag.current)return;
+    const dy=e.changedTouches[0].clientY-drag.current.y;
+    const dismiss=e.type==="touchend" && dy>70 && Math.abs(e.changedTouches[0].clientX-drag.current.x)<dy;
+    drag.current=null;
+    ref.current.style.removeProperty("transition");
+    ref.current.style.removeProperty("translate");
+    if(dismiss)close();
+  }
   useEffect(() => {
     const el = ref.current;
     el.showModal();
+    if(origin?.width && !matchMedia("(prefers-reduced-motion:reduce)").matches){
+      const target=el.querySelector(".ux-balance");
+      if(target){
+        const end=target.getBoundingClientRect();
+        const dx=origin.left-end.left+(origin.width-end.width)/2;
+        const dy=origin.top-end.top+(origin.height-end.height)/2;
+        target.animate?.([
+          {transform:"translate("+dx+"px,"+dy+"px) scale("+Math.min(1,origin.width/end.width)+")",opacity:.3},
+          {transform:"none",opacity:1}
+        ],{duration:360,easing:"cubic-bezier(.2,.82,.24,1)"});
+      }
+    }
     function position() {
       if (!anchor) return;
       const r = anchor.getBoundingClientRect();
@@ -26,7 +47,7 @@ export function Sheet({ title, close, children, anchor }) {
       el.close();
       window.removeEventListener("resize", position);
     };
-  }, [anchor]);
+  }, [anchor,origin]);
   return (
     <dialog
       ref={ref}
@@ -60,10 +81,18 @@ export function Sheet({ title, close, children, anchor }) {
       <div>
         <div
           className="gc-line gc-sheet-title"
-          onTouchStart={(e) => (start.current = e.touches[0].clientY)}
-          onTouchEnd={(e) => {
-            if (e.changedTouches[0].clientY - start.current > 65) close();
+          onTouchStart={e=>{
+            if(drag.current)finish(e);
+            if(e.touches.length===1 && !e.target.closest("button") && matchMedia("(max-width:760px)").matches)
+              drag.current={x:e.touches[0].clientX,y:e.touches[0].clientY};
           }}
+          onTouchMove={e=>{
+            if(!drag.current || matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+            ref.current.style.transition="none";
+            ref.current.style.translate="0 "+Math.max(0,e.touches[0].clientY-drag.current.y)+"px";
+          }}
+          onTouchEnd={finish}
+          onTouchCancel={finish}
         >
           <b>{title}</b>
           <button type="button" className="gc-icon" aria-label="Close" onClick={close}>
@@ -178,16 +207,21 @@ export function SelectField(props) {
 
 export function Swipe({ children, left, right, className }) {
   const start = useRef(null);
-  if (!left && !right) return children;
+  if (!left && !right && className!=="ux-swipe") return children;
   return (
     <div
       className={className}
-      onTouchStart={(e) => (start.current = e.touches[0])}
+      onTouchStart={(e) => {start.current = e.touches.length===1 && e.target.closest("dialog")===e.currentTarget.closest("dialog") ? e.touches[0] : null}}
+      onTouchCancel={()=>{start.current=null}}
       onTouchEnd={(e) => {
         if (!start.current) return;
         const dx = e.changedTouches[0].clientX - start.current.clientX,
           dy = e.changedTouches[0].clientY - start.current.clientY;
-        if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 2) (dx < 0 ? left : right)?.();
+        start.current=null;
+        if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 2) {
+          e.stopPropagation();
+          (dx < 0 ? left : right)?.();
+        }
       }}
     >
       {children}

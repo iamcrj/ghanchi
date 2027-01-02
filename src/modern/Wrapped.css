@@ -1,0 +1,63 @@
+.gc .wrapped {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.wrap-tools,.wrap-brand,.wrap-nav,.wrap-preview>div,.wrap-preview label {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wrap-tools {justify-content:space-between}
+.gc .wrap-tools .gc-segments {margin:0;width:auto}
+.gc .wrap-tools .gc-choice {width:auto;max-width:100%}
+.gc .wrap-stage {background:radial-gradient(ellipse at 90% 40%,color-mix(in srgb,var(--glow) 19%,transparent),transparent 53%),#101f24;color:white;border-radius:30px;padding:12px clamp(18px,4vw,52px) 28px;overflow:hidden;transition:color .35s}
+.wrap-progress {display:flex;gap:5px}
+.gc .wrap-progress button {background:none;flex:1;height:38px;padding:0;border:0}
+.wrap-progress button:after {content:"";display:block;width:100%;height:4px;border-radius:4px;background:#ffffff3d;transition:background .3s}
+.wrap-progress button[data-lit=true]:after {background:var(--glow)}
+.wrap-brand {font-weight:650;font-size:16px}
+.wrap-brand svg,.wrap-frame span {color:var(--glow)}
+.wrap-brand span {margin-left:auto;font-size:13px}
+.wrap-swipe {touch-action:pan-y pinch-zoom}
+.wrap-frame {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;min-height:clamp(360px,52vh,580px);padding-block:24px}
+.wrap-frame svg[viewBox^="-150"] {grid-column:2;grid-row:1;width:100%;stroke:var(--glow);stroke-width:1.3;fill:none}
+.wrap-frame>div {grid-column:1;grid-row:1;overflow-wrap:anywhere}
+.wrap-frame span {font-size:14px;font-weight:650;letter-spacing:.09em;text-transform:uppercase}
+.gc .wrap-frame strong {display:block;font-size:clamp(32px,4.2vw,74px);letter-spacing:-.055em;line-height:1.07;margin:16px 0;color:white}
+.gc .wrap-frame p {font-size:clamp(15px,1.3vw,19px);max-width:36ch;color:#d4e2e5}
+.gc .wrap-stage button,.gc .wrap-preview button {display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;font-weight:620;background:none;color:inherit}
+.gc .wrap-frame button {color:var(--glow);min-height:44px;padding:0}
+.gc .wrap-nav button,.gc .wrap-preview button {min-height:46px;padding:0 16px;border-radius:30px;background:#ffffff19}
+.wrap-nav svg,.wrap-preview svg {width:18px}
+.gc .wrap-nav button:last-child {background:var(--glow);color:#101f24;margin-left:auto}
+.wrap-nav button:disabled {opacity:.35}
+.gc .wrap-stage button:focus-visible {outline:3px solid var(--glow);outline-offset:3px}
+.wrap-preview {display:grid;gap:12px;justify-items:center}
+.wrap-preview canvas {width:min(300px,100%,36dvh);border-radius:18px}
+.gc .wrap-preview button {background:var(--r-soft);color:var(--r-purple)}
+@media(max-width:760px){
+ .wrap-frame {grid-template-columns:100%;min-height:0;padding:2px 0 10px}
+ .wrap-frame svg[viewBox^="-150"] {grid-column:1;width:min(100%,22dvh);justify-self:center}
+ .wrap-frame>div {grid-row:2;min-height:166px}
+ .gc .wrap-frame strong {font-size:clamp(27px,8vw,46px);margin:10px 0}
+ .gc .wrap-stage {padding:5px 16px 18px;border-radius:22px}
+ .gc .wrap-nav {gap:5px}
+ .gc .wrap-nav button {padding:0 10px;font-size:13px;gap:5px;min-width:42px}
+ .wrap-brand {font-size:14px}
+ .gc .wrap-tools .gc-segments button {padding-inline:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .wrap-frame>div>* {animation:wrap-arrive .45s cubic-bezier(.16,1,.3,1) both}
+ .wrap-frame>div strong {animation-delay:60ms}
+ .wrap-frame>div p {animation-delay:110ms}
+ .wrap-frame>svg {animation:wrap-turn 4s ease-out both}
+ .wrap-frame ellipse {animation:wrap-bloom .85s cubic-bezier(.25,1,.35,1) both}
+ @keyframes wrap-turn {to{transform:rotate(44deg)}}
+ @keyframes wrap-bloom {from{rx:0;opacity:0}}
+ @keyframes wrap-arrive {from{transform:translateY(18px);opacity:0}}
+}
+
+.gc .wrapped .wrap-tools .gc-segments button {flex:1 0 62px;white-space:nowrap;min-height:40px}
+.gc .wrapped .wrap-tools .gc-segments {width:136px}
+.gc .wrap-stage .wrap-progress button {min-height:0;height:32px;background:transparent}
+.gc .wrap-preview label {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px}
+.gc .wrap-preview label input {margin:0;accent-color:var(--r-purple);width:18px;height:18px}
+@media(max-width:760px){
+  .gc .wrapped {gap:10px}
+  .gc .wrap-frame p {margin-block:5px;line-height:1.4}
+  .gc .wrap-frame span {font-size:12px}
+  .gc .wrap-frame strong {margin-block:8px}
+}

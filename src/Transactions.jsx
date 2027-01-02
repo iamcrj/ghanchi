@@ -1,14 +1,17 @@
 import ExpenseBatch, {BatchActions} from "./ExpenseBatch";
 import {allowedAction,editableIds} from "./batchRequests.js";
+import {MerchantMark,Credits} from "./modern/Inspect";
+import {tapFeedback} from "./modern/feedback";
 import ActivityFilters from "./ActivityFilters.jsx";
 import {activityCredits,activityResults} from "./activityQuery.js";
 import { createContext, useContext } from "react";
 import { ArrowUpRight, CheckCircle2, Circle, CopyPlus, ListChecks, Plus } from "lucide-react";
 import Selection from "./modern/Selection";
 import MerchantLink from "./modern/MerchantLink";
-import { BackAmount, RewardSplit, CashbackSummary } from "./TransactionReturns";
+import Amount from "./modern/Amount";
+import { BackAmount, TransactionDetail, CashbackSummary } from "./TransactionReturns";
 import RowSummary from "./modern/RowActions";
-import {Choice, Swipe} from "./modern/Controls"
+import {Choice, Swipe, Sheet} from "./modern/Controls"
 import { useState } from "react";
 import { summarize, transaction } from "./analytics.js";
 import { monthLabel, subscriptionStatus } from "./reports.js";
@@ -43,6 +46,7 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
   const totals=dates?new Map(grouped(rows,"date").map(g=>[g.name,g.spend])):null
 
   const [limit,setLimit] = useState(20);
+  const [actions,reveal]=useState(null);
   const {format} = useMoney();
   const groups=dates?grouped(rows.slice(0,limit),"date"):[{name:"all",entries:rows.slice(0,limit)}]
   return <div className="tx-ledger">
@@ -51,27 +55,23 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
       {group.entries.map(row=>{
       const item = transaction(row);
       const selected=selection?.ids.has(row.txnId);
-      return <Swipe key={row.txnId} left={modern?()=>{if (!selection?.enabled) similar(row,false)}:null}>
+      const enabled=manager && !manager.blocked && !selection.enabled;
+      const canEdit=enabled && manager.ids.has(row.txnId) && allowedAction(manager.configs,"edit");
+      return <Swipe className="ux-swipe" key={row.txnId}
+        left={canEdit?()=>{tapFeedback();manager.start("edit",[row])}:null}
+        right={enabled?()=>{tapFeedback();reveal(row)}:null}>
 
         <details data-picked={selected||undefined}>
-        <RowSummary row={row} open={open} onHold={selection?()=>selection.toggle(row):null}
+        <RowSummary previewRows={rows} row={row} open={open} onHold={selection?()=>{tapFeedback();selection.toggle(row)}:null}
           onSelect={selection?.enabled?()=>selection.toggle(row):null}
           aria-checked={selection?.enabled?selected:undefined} role={selection?.enabled?"checkbox":undefined}>
 
-          {modern&&row.merchant?<span className="gc-avatar">{row.merchant.slice(0,2).toUpperCase()}</span>:<TransactionIcon row={row}/>}
+          {modern?<MerchantMark row={row}/>:<TransactionIcon row={row}/>}
           <span><strong><Marked text={row.merchant || row.description} query={query||""}/></strong><span>{!dates&&row.date+" · "}{row.subType || row.category} · {row.payment}</span></span>
-          <span><strong>{format(item.spend)}</strong>{!compact&&<span><BackAmount item={item}/> · Net {format(item.cashNet)}</span>}</span>
+          <span><Amount value={item.spend}/>{!compact&&<span><BackAmount item={item}/> · Net {format(item.cashNet)}</span>}</span>
           {selection?.enabled?(selected?<CheckCircle2/>:<Circle/>):<Icon name="Down"/>}
         </RowSummary>
-        {!selection?.enabled && <><div className="tx-detail">
-          <div>Category<strong>{row.category} · {row.subType || "Unspecified"}</strong></div>
-          <div>Notes<strong>{row.notes || row.description}</strong></div>
-          <div>Payment<strong>{row.payment}</strong></div>
-          <div>Cashback<strong>{format(item.cashback)}</strong></div>
-          <div>Refunds<strong>{format(item.refunds)}</strong></div>
-          <div>Net spend<strong>{format(item.cashNet)}</strong></div>
-          <RewardSplit item={item}/>
-        </div>
+        {!selection?.enabled && <><Credits item={item}/><TransactionDetail item={item}/>
           {modern&&<div className="gc-tools">
             {compact&&<span><BackAmount item={item}/></span>}
             <button onClick={()=>similar(row,false)}>Similar purchases</button>
@@ -88,6 +88,17 @@ function Ledger({rows,modern,similar,query,dates,compact,open}) {
       {!selection?.enabled && <BatchActions quick manager={manager} rows={[row]}/>}
       </Swipe>;
     })}</div>)}
+    {actions && manager && <Sheet title={actions.merchant||actions.description||"Transaction actions"} close={()=>reveal(null)}>
+      <div className="ux-row-actions">
+        <TransactionDetail item={transaction(actions)}/>
+        <BatchActions rows={[actions]} manager={{...manager,start:(action,list)=>{reveal(null);manager.start(action,list)}}}/>
+        {allowedAction(manager.configs,"add") &&
+          <button className="ds-action" disabled={manager.blocked} onClick={()=>{manager.start("add",[actions]);reveal(null)}}>
+            <CopyPlus size={16}/>Duplicate transaction
+          </button>}
+        <button className="ds-action" onClick={()=>{reveal(null);similar(actions,false)}}>Similar purchases</button>
+      </div>
+    </Sheet>}
     {limit < rows.length && <button className="tx-more" onClick={()=>setLimit(limit+20)}>Show more · {rows.length-limit} remaining</button>}
   </div>;
 }
@@ -194,7 +205,7 @@ function Insights({mode,entries,rows}) {
   </>;
 }
 
-export default function Transactions({rows,paidBack,defaultMonth,go,preset,compact,rememberActivity,configs,onSubmit,writeBlocked,writePending}) {
+export default function Transactions({rows,paidBack,defaultMonth,go,preset,compact,rememberActivity,recentActivity,recordActivity,configs,onSubmit,writeBlocked,writePending}) {
   const modern=!!go
   const [expanded,expand]=useState(!!preset?.priority || ["earned","issuer","bonus","unsplit"].includes(preset?.status))
   const [simple,changeDensity]=useSetting("simpleLedger",null)
@@ -245,13 +256,13 @@ export default function Transactions({rows,paidBack,defaultMonth,go,preset,compa
   const ledger={modern,similar,compact:concise,query:filters.query,
     open:modern ? params=>{apply({...initial,...params});window.scrollTo(0,0)} : null};
   return <div className="tx">
-    <ActivityFilters {...{filters,apply,rows,context,result}}/>
-    {modern&&<button className="gc-line" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{count(total.count)}<b>Net {format(total.cashNet)} {expanded?"−":"+"}</b></button>}
+    <ActivityFilters {...{filters,apply,rows,context,result,paidBack,recentActivity,recordActivity}}/>
+    {modern&&<button className="gc-line activity-net" data-formula="Net spend" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{count(total.count)}<b>Net <Amount value={total.cashNet}/> {expanded?"−":"+"}</b></button>}
     {(!modern||expanded)&&<div className="tx-totals">
       {[["Gross spend",total.spend,count(total.count)],["Net spend",total.cashNet,total.paidBack?"After cashback, refunds and Paid Back":"After rewards and refunds"],
         ["Cashback",total.cashback,percent(total.cashback,total.spend)+" rate"],["Refunds",total.refunds,count(entries.filter(r=>r.refunds>0).length)]].map(([label,value,note])=>
-          <div key={label}><span>{label}</span><strong>{format(value)}</strong><span>{note}</span></div>)}
-      {!!total.paidBack && <div className="tx-paid-back">
+          <div key={label} tabIndex={0} data-formula={label}><span>{label}</span><Amount value={value}/><span>{note}</span></div>)}
+      {!!total.paidBack && <div className="tx-paid-back" data-formula="Paid Back">
         <button onClick={()=>go("Paid Back")}>Paid Back <ArrowUpRight/></button>
         <strong>{format(total.paidBack)}</strong>
         <span>{credits.length} {credits.length===1?"payment":"payments"}</span>
@@ -274,7 +285,10 @@ export default function Transactions({rows,paidBack,defaultMonth,go,preset,compa
           <button className="gc-chip" onClick={()=>changeDensity(!concise)}>{concise?"Show details":"Compact"}</button></div>}
       </div>
       {error ? <p role="alert">{error}</p> :
-        !entries.length ? <p>{rows.length ? "No transactions match. Try resetting your filters." : "No transactions yet."}</p> :
+        !entries.length ? <div className="ux-empty"><p>{rows.length ? "No transactions match this selection." : "No transactions yet."}</p>
+          {!!rows.length && <button className="ds-action" onClick={()=>apply({...initial,period:"",explicit:true})}>See all transactions</button>}
+          {go && result.status==="earned" && <button className="ds-action" onClick={()=>go("Card assistant")}>Explore card rewards</button>}
+        </div> :
         mode!=="Activity" ? <Insights mode={mode} rows={rows} entries={entries}/> :
         filters.group==="none" ? <Ledger {...ledger} rows={entries} dates={modern&&["old","new"].includes(filters.sort)}/> :
         groups.map(g=><Drill ledger={ledger} key={g.name} title={filters.group==="month"?monthLabel(g.name):g.name}

@@ -19,6 +19,8 @@ export function asFilters(period) {
 export function quickPeriod(key, latest) {
   const month = latest.slice(0,7);
   const year = month.slice(0,4);
+  if (key==="3m"||key==="6m") return {period:"",start:shiftMonth(month,1-Number(key[0]))+"-01",end:latest};
+  if (key==="ytd") return {period:"",start:year+"-01-01",end:latest};
   if (key==="30") return {period:"", start:new Date(Date.parse(latest)-29*86400000).toISOString().slice(0,10), end:latest};
   const period = {month, previous:shiftMonth(month,-1), year, prior:String(Number(year)-1)}[key] || "";
   return {period,start:"",end:""};

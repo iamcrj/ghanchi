@@ -70,7 +70,7 @@ function Summary({entries,days,credits}) {
       ["Net spend",format(totals.cashNet),format(totals.refunds) + " refunded" + (totals.paidBack ? " · "+format(totals.paidBack)+" Paid Back" : "")],
       ["Cashback",format(totals.cashback),percent(totals.cashback,totals.spend) + " effective rate"],
       ["Daily average",format(Math.round(totals.spend / days)),days + (days === 1 ? " calendar day" : " calendar days")],
-    ].map(([label,value,note]) => label==="Cashback"?<div key={label}><RewardLink title={label} rows={entries} initial="earned"><span>{label}<strong>{value}</strong></span></RewardLink><span>{note}</span></div>:<div key={label}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
+    ].map(([label,value,note]) => label==="Cashback"?<div key={label} data-formula={label}><RewardLink title={label} rows={entries} initial="earned"><span>{label}<strong>{value}</strong></span></RewardLink><span>{note}</span></div>:<div key={label} data-formula={label} tabIndex={0}><span>{label}</span><strong>{value}</strong><span>{note}</span></div>)}
   </div>;
 }
 

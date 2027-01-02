@@ -1,0 +1,37 @@
+.gc .gc-sheet .finder-list {max-height:42dvh;overflow-y:auto;overscroll-behavior:contain}
+.gc .gc-sheet .finder-list button {justify-content:flex-start;align-items:center;gap:12px}
+.gc .gc-sheet .finder-list button[aria-selected=true] {background:var(--r-soft);color:var(--r-purple)}
+.gc .gc-sheet .finder-list svg {flex-shrink:0}
+.gc .tx .activity-net {position:sticky;top:0;z-index:3;padding:12px;background:var(--r-surface);border:1px solid var(--r-rule);border-radius:16px;box-shadow:var(--shadow);flex-wrap:wrap;gap:6px}
+.gc .activity-net strong {font:inherit}
+.gc .unified-detail {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));padding:14px;gap:14px;color:var(--r-muted);background:var(--r-bg);font-size:12px;border-radius:14px;margin:8px 0;overflow-wrap:anywhere}
+.gc .unified-detail strong {display:block;color:var(--r-ink);margin-top:3px;font-size:13px}
+.gc .unified-detail .reward-split {grid-column:1/-1}
+.gc .zoom-tools {display:flex;justify-content:center;gap:6px}
+.gc .zoom-tools button {background:var(--r-soft);color:var(--r-purple);min-width:44px;min-height:44px;padding:0 12px;text-align:center;border-radius:14px;font-weight:600}
+.gc .zoom-plot {overflow-x:auto;overscroll-behavior-x:contain}
+.gc .zoom-plot,.gc .zoom-plot .area {touch-action:pan-x pan-y}
+.gc .zoom-plot .area-wrap {padding-block:60px 44px}
+.gc :is(button,summary,[tabindex]):focus-visible {outline:2px solid var(--r-purple);outline-offset:2px}
+@media(max-width:760px){
+ .gc .unified-detail {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .gc .gc-sheet .gc-sheet-title {position:sticky;top:0;z-index:3;background:var(--r-surface)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gc .gc-sheet {transition:translate .22s ease-out}
+ .gc .gc-sheet::backdrop {animation:sheet-veil .2s ease-out}
+ .gc .unified-detail {animation:detail-enter .22s ease-out}
+ .gc :is(.gc-chip,.gc-segments button,.wrap-nav button,.gc-choice>button,.gc-icon,.ds-action,.gc-more button,.gc-options button) {transition:scale .18s ease,background-color .2s,color .2s}
+ .gc :is(.gc-chip,.gc-segments button,.wrap-nav button,.gc-choice>button,.gc-icon,.ds-action,.gc-more button,.gc-options button):active {scale:.96}
+ .gc .gc-choice>button svg {transition:rotate .24s ease}
+ .gc .gc-choice>button[aria-expanded=true] svg {rotate:180deg}
+ @keyframes sheet-veil {from{opacity:0}}
+ @keyframes detail-enter {from{opacity:0;translate:0 -6px}}
+ @media(max-width:760px){
+   .gc .gc-sheet[open] {animation:sheet-rise .3s cubic-bezier(.2,.8,.25,1)}
+   @keyframes sheet-rise {from{transform:translateY(45px);opacity:.3}}
+ }
+}
+.gc button.gc-up.gc-icon:has(span) {width:auto;display:flex;align-items:center;gap:8px;border-radius:24px;background:var(--r-surface);padding:0 14px;font-size:13px;white-space:nowrap}
+.gc .gc-up span {color:var(--r-ink)}
+.gc .gc-up span strong {font-size:inherit}

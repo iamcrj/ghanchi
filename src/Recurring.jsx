@@ -123,7 +123,8 @@ export default function Recurring({rows,asOf,modern}) {
       <PreviewList key={filter + sort} items={shown}>
         {bill => <Payment key={keyOf(bill)} bill={bill} asOf={asOf} />}
       </PreviewList>
-      {!shown.length && <p>{active.length ? "No payments match this filter." : "No regular monthly payments detected in recent transactions."}</p>}
+      {!shown.length && (active.length?<button className="ds-action" onClick={()=>setFilter("Active")}>No matches · Show all active payments</button>:
+        <p>We look for the same payment in three consecutive months, on similar days. No recent payments match yet.</p>)}
     </div>
     {!!review.length && <div className="rp-panel rp-review">
       <h3><Icon name="review" />Patterns to review</h3>

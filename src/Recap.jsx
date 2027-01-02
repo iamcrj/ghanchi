@@ -1,3 +1,4 @@
+import {Sparkles} from "lucide-react";
 import { milestones } from "./exploration";
 import { RewardLink } from "./RewardViews";
 import {SelectField} from "./modern/Controls"
@@ -139,7 +140,7 @@ function Records({ stats }) {
   </div>;
 }
 
-export default function Recap({ rows, credits=[], initialYear = "", rememberYear }) {
+export default function Recap({ go, rows, credits=[], initialYear = "", rememberYear }) {
   const { format, percent } = useMoney();
   const years = [...new Set(rows.map(r => r.date.slice(0,4)))];
   const [selection, setYear] = useState(initialYear);
@@ -153,10 +154,11 @@ export default function Recap({ rows, credits=[], initialYear = "", rememberYear
       <h2>Year recap</h2>
       <Picker label="Year" value={year} change={v=>{setYear(v);rememberYear?.(v)}} options={Object.fromEntries(years.map(y => [y,y]))} />
     </div>
+    {go && <button className="ds-action" onClick={()=>go("Financial Wrapped",{period:year})}><Sparkles/> View {year} Wrapped</button>}
     <div className="yr-hero">
       <div>
         <span>Net spend · {year}</span>
-        <strong>{format(totals.cashNet)}</strong>
+        <strong tabIndex={0} data-formula="Net spend">{format(totals.cashNet)}</strong>
         {!!totals.paidBack && <span>Paid Back · {format(totals.paidBack)}</span>}
         <span>{date(first)} – {date(last)} · {count(totals.count)}</span>
       </div>

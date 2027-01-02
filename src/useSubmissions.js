@@ -5,6 +5,7 @@ import { clearExpenseCache, endpoints } from "./expenses.js";
 // Lives above the keyed expense view so navigation cannot orphan a submission.
 export function useSubmissions(profile) {
   const [pending,setPending] = useState({});
+  const [history,record] = useState([]);
   const [issues,setIssues] = useState([]);
   const [receipt,setReceipt] = useState(null);
   const [versions,setVersions] = useState({});
@@ -36,9 +37,10 @@ export function useSubmissions(profile) {
     setPending(prev=>({...prev,[profile]:true}));
     const previous=tails.current.get(profile) || Promise.resolve();
     const task=previous.then(async()=>{
-      let issue;
+      let issue, saved=null;
       try {
         const result=await sendBatch(endpoints[profile],configs,action,entries);
+        saved=result.denied?0:result.saved;
         if (result.denied) issue={entries,message:"Permission denied. No changes were saved."};
         else if (result.failures.length) issue={
           entries:result.failures, retry:true,
@@ -47,6 +49,7 @@ export function useSubmissions(profile) {
       } catch {
         issue={entries,message:"Could not confirm the result. Check the refreshed transactions before trying again to avoid duplicates."};
       }
+      record(prev=>[{id,profile,action,saved,count:entries.length,time:Date.now()},...prev].slice(0,30));
       if (issue) {
         setIssues(list=>[...list,{...issue,id,profile,action}]);
         setReceipt(current=>current?.id===id ? null : current);
@@ -61,5 +64,5 @@ export function useSubmissions(profile) {
     });
     tails.current.set(profile,task);
   }
-  return {submit,receipt,issues,dismiss,busy,pending:!!pending[profile],version:versions[profile] || 0};
+  return {submit,receipt,issues,history:history.filter(item=>profile==="Combined" || item.profile===profile),dismiss,busy,pending:!!pending[profile],version:versions[profile] || 0};
 }

@@ -1,0 +1,123 @@
+/* Shared controls retain the active palette, including in modal dialogs. */
+.gc.redesign-shell {--ux-radius:16px;--ux-touch:44px}
+.gc .ux-presets,.gc .ux-recent {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.gc .ux-recent small {flex-basis:100%}
+.gc .ux-presets button,.gc .ux-recent button {min-height:44px;padding:8px 12px;border-radius:14px;background:var(--r-soft);color:var(--r-purple);font-size:13px;font-weight:600}
+.gc .ux-filter-tabs button {font-size:12px}
+.gc .ux-filter-tabs {margin:0}
+.gc .ux-inspect,.ux-keys,.ux-row-actions,.ux-empty {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.gc .gc-sheet-title b,.gc .ux-inspect * {overflow-wrap:anywhere}
+.gc .gc-sheet-title .gc-icon {flex-shrink:0}
+.gc .ux-inspect .gc-line,.gc .ux-keys .gc-line {width:100%;justify-content:space-between}
+.gc .ux-keys .gc-line {min-height:44px;border-bottom:1px solid var(--r-rule)}
+.ux-keys kbd {padding:5px 10px;border-radius:9px;color:var(--r-purple);background:var(--r-soft)}
+.gc .ux-inspect h3 {margin:12px 0 0;font-size:16px}
+.gc .ux-inspect summary {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;cursor:pointer;font-weight:600}
+.gc .ux-inspect details {border-top:1px solid var(--r-rule)}
+.gc .ux-inspect summary small {display:block;margin-top:4px;color:var(--r-muted);font-weight:450}
+.gc .ux-inspect summary b {font-variant-numeric:tabular-nums;text-align:right}
+.gc .ux-balance {border-radius:20px;display:grid;gap:8px;padding:20px;background:var(--r-soft);color:var(--r-ink)}
+.gc .ux-balance strong {font-size:clamp(24px,6vw,36px);line-height:1.15;letter-spacing:-.05em}
+.gc .ux-balance small {color:var(--r-muted)}
+.gc .ux-inspect-foot {display:grid;gap:8px;position:sticky;bottom:0;padding:12px 0;background:var(--r-surface)}
+.gc .ux-inspect-foot .gc-primary {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;color:var(--r-surface);background:var(--r-purple);border-radius:14px;font-weight:600}
+.gc .ux-returns,.gc .ux-returns>span,.gc .ux-paid {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}
+.gc .ux-returns>span,.gc .ux-paid {padding:6px 10px;border-radius:10px;font-weight:600}
+.gc .ux-returns>span:first-child {background:#def6e7;color:#105639}
+.gc .ux-returns>span:has(.lucide-undo-2) {background:#e5edff;color:#234e8c}
+.gc .ux-paid {background:#fff2c6;color:#855408;width:fit-content}
+.gc .ux-mark {display:inline-grid;place-items:center;width:36px;height:36px;color:white;border-radius:12px;font-weight:800;letter-spacing:-.04em}
+.gc .tx-ledger .gc-date {position:sticky;top:48px;z-index:2;min-height:36px;align-items:center;background:var(--r-bg)}
+.gc .tx-ledger summary {scroll-margin:100px 0 130px}
+.gc .tx-ledger summary strong strong {font:inherit}
+.gc .ux-mark,.gc .gc-entry>span:first-child {flex-shrink:0}
+.gc .vista .ux-dots {display:flex;align-items:center;width:fit-content;margin:0 0 -6px}
+.gc .vista .ux-dots button {display:grid;place-items:center;width:44px;height:44px}
+.gc .ux-dots i {border-radius:8px;width:10px;height:6px;background:currentColor;opacity:.35}
+.gc .ux-dots [aria-pressed=true] i {width:32px;opacity:1}
+.gc .vista-art,.gc .gp-period {touch-action:pan-y pinch-zoom}
+.gc .totals-row button>svg.ux-spark {grid-area:3/2;width:min(112px,100%);height:22px;display:block;opacity:.8;margin-top:8px;color:var(--r-purple)}
+.gc [data-peek] {touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:help}
+.gc .ux-pull:not([hidden]) {display:grid;position:fixed;z-index:20;top:calc(env(safe-area-inset-top) + 12px + var(--pull)*22px);left:50%;translate:-50% 0;opacity:var(--pull);border-radius:32px;background:var(--pine);color:white;padding:10px 16px;white-space:nowrap;box-shadow:var(--shadow)}
+.ux-pull span {display:flex;align-items:center;gap:8px}
+.ux-pull svg {width:18px}
+.ux-pull[data-ready=false] span:last-child,.ux-pull[data-ready=true] span:first-child {display:none}
+.ux-handle {display:none}
+@media(min-width:1101px){
+  .gc.redesign-shell:not(.collapsed) {--rail:var(--ux-width,224px)}
+  .gc:not(.collapsed) .ux-handle {display:block;position:fixed;top:0;height:100dvh;left:calc(var(--rail) - 4px);width:10px;z-index:7;cursor:col-resize;touch-action:none}
+  .gc .ux-handle:is(:hover,:active,:focus-visible) {background:color-mix(in srgb,var(--r-purple) 25%,transparent)}
+  .gc:has(.ux-handle:active),.gc:has(.ux-handle:active) aside {transition:none;user-select:none}
+}
+@media(min-width:761px){
+  .gc .gc-sheet:has(>div>.ux-inspect),.gc .gc-sheet:has(>div>.detail-sheet) {margin:0;inset:0 0 0 auto;width:min(490px,94vw);max-height:100dvh;height:100dvh;border-radius:24px 0 0 24px}
+  .gc .gc-sheet:has(.ux-inspect,.detail-sheet) .gc-sheet-title {position:sticky;top:0;background:var(--r-surface);z-index:3;padding-block:12px}
+}
+@media(max-width:760px){
+  .gc .gc-main {padding-top:env(safe-area-inset-top)}
+  .gc .gc-head .gc-icon,.gc .gc-sheet .gc-sheet-title button,.gc .gc-options button,.gc .gp-period>button.gp-month,.gc .gp-period>.gc-choice>button,.gc .gc-choice>button,.gc .af-chips button,.gc .ds-dock-action {min-height:44px}
+  .gc .totals-row button>svg.ux-spark {grid-column:1/-1;height:18px;margin-top:2px}
+  .gc .ux-inspect summary {gap:8px;font-size:13px}
+  .gc .ux-inspect summary b {max-width:36vw}
+  .gc .ux-inspect-foot {padding-bottom:8px}
+  .gc .ds-palettes button {min-height:46px}
+}
+.gc [data-tone=Aurora],.gc[data-palette=Aurora]{--tone:#6638ac;--deep:#322154;--light:#efe6ff;--bright:#d6bbff}
+.gc [data-tone=Sand],.gc[data-palette=Sand]{--tone:#895518;--deep:#49351c;--light:#f7e8c6;--bright:#fcd98c}
+.gc [data-tone=Midnight],.gc[data-palette=Midnight]{--tone:#2457bd;--deep:#112750;--light:#deebff;--bright:#a6caff}
+.gc [data-tone=OLED],.gc[data-palette=OLED]{--tone:#000;--deep:#111;--light:#222;--bright:#d4ff8d}
+html .gc.redesign-shell[data-palette=OLED]:not([data-palette=Forest]) {--r-bg:#000;--r-surface:#090909;--r-soft:#202020;--r-ink:#fff;--r-purple:#d4ff8d;--r-muted:#b9b9b9;--r-rule:#303030;--sky:#111;color-scheme:dark}
+html.ux-away .gc,html.ux-away .gc dialog[open] {filter:blur(22px);opacity:.12;transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+ .gc .ux-dots i {transition:width .25s,opacity .25s}
+ .gc .ux-spark polyline {stroke-dasharray:1;animation:ux-line .8s ease-out}
+ .gc .gc-sheet:has(.ux-inspect,.detail-sheet)[open] {animation:ux-inspect .35s cubic-bezier(.22,.82,.3,1)}
+ .gc .gc-options button[aria-pressed=true] svg,.gc .gc-toast svg:first-child {animation:ux-pop .32s ease-out}
+ .gc .af-facet,.gc .tx-panel,.gc .gc-page>.gc-box,.gc .gc-page>.tx,.gc .ux-balance,.gc .gc-page>.prefs,.gc .gc-page>.rp {animation:ux-enter .26s ease-out}
+ .gc.redesign-shell,.gc :is(.gc-box,.gc-head,.gc-dock,.vista,.pref-group,aside) {transition-property:color,background-color,border-color,padding-left,width,opacity,filter;transition-duration:.24s}
+ .gc .gc-sheet {transition:translate .32s cubic-bezier(.2,.9,.3,1.16)}
+ .gc .gc-sheet .gc-options button:hover {background:var(--r-soft)}
+ .gc .ux-mark,.gc .gc-entry,.gc .tx-ledger summary {transition:background-color .18s,scale .18s}
+ @media(hover:hover){
+  .gc .tx-ledger summary:hover,.gc .gc-entry:hover {background:var(--r-soft);border-radius:12px}
+  .gc summary:hover .ux-mark {scale:1.08}
+ }
+ @keyframes ux-line {from{stroke-dashoffset:1}}
+ @keyframes ux-enter {from{opacity:0;translate:0 8px}}
+ @keyframes ux-pop {0%{scale:.6}70%{scale:1.12}100%{scale:1}}
+ @keyframes ux-inspect {from{opacity:.2;translate:42px 0}}
+ @media(max-width:760px){.gc .gc-sheet:has(.ux-inspect,.detail-sheet)[open] {animation:sheet-rise .36s cubic-bezier(.16,.85,.28,1.08)}}
+}
+.gc .ux-months {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0;padding:4px;background:var(--r-bg);border-radius:14px}
+.gc .ux-months button {min-height:48px;text-align:center;border-radius:12px;font-size:13px;font-weight:600}
+.gc .ux-months small {display:block;font-weight:450;font-size:11px;color:inherit}
+.gc .ux-months button:is(:hover,[aria-pressed=true]) {background:var(--r-surface);color:var(--r-purple)}
+.gc [data-tone=Forest] {--tone:#17654d}
+.gc .ds-palettes button:before {border:1px solid var(--r-rule)}
+.gc .ux-preview {position:fixed;width:250px;display:grid;gap:4px;border-radius:16px;font-size:13px;pointer-events:none;z-index:12;background:var(--pine);color:white;padding:12px 16px;box-shadow:0 12px 32px #10172930}
+.gc .ux-preview strong {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--lime)}
+.gc .ux-swipe {touch-action:pan-y pinch-zoom}
+.gc .ux-swipe summary {min-height:56px}
+.gc .ux-swipe .eb-quick button {min-width:44px;min-height:44px}
+.gc .gc-sheet .ux-row-actions .eb-actions {display:flex;justify-content:stretch;flex-wrap:wrap}
+.gc .gc-sheet .ux-row-actions .eb-actions button {flex:1;min-height:44px}
+.gc .ux-recent button {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.gc .gc-sheet .ux-balance .return-breakdown {font-size:12px}
+.gc .gp-period>button.gp-month,.gc .gp-period>.gc-choice>button {min-height:44px}
+.gc .ux-inspect summary::-webkit-details-marker {display:none}
+.gc .ux-inspect summary {list-style:none}
+.gc .ux-inspect summary:after {content:"";width:7px;height:7px;border-bottom:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);justify-self:center}
+.gc .ux-inspect details[open] summary:after {transform:rotate(225deg)}
+.gc .ux-inspect summary {grid-template-columns:auto minmax(0,1fr) auto 12px}
+.gc .gc-preview[data-view=Recurring] > div:first-of-type i:first-child {height:112px;width:100%}
+.gc .gc-preview[data-view=Settings] > div i {height:56px}
+.gc .gc-preview[data-view="Visual reports"] > div {grid-column:1/-1;min-height:46vh}
+@media(prefers-reduced-motion:no-preference){
+ .gc .ux-preview {animation:ux-enter .16s ease-out}
+ .gc .gc-sheet .ux-inspect details[open] .unified-detail {animation:ux-enter .24s ease-out}
+ .gc .eb-receipt svg {animation:ux-pop .4s ease-out}
+ .gc .gc-choice>button span {transition:color .15s}
+ .gc .gc-choice>button[aria-expanded=true] span {color:var(--r-purple)}
+ .gc .ux-inspect summary:after {transition:transform .2s}
+
+}

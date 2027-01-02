@@ -133,3 +133,45 @@ An existing API may return an array or the following JSON object.
 1. In the target GitHub repository, select **Settings → Pages → Source → GitHub Actions**.
 2. Under **Settings → Secrets and variables → Actions → Variables**, add `VITE_AUTH_API_URL` for sign-in, `VITE_API_URL` for Chirag and `VITE_GHANISHTHA_API_URL` for Ghanishtha. Never put passphrases or credentials in these variables.
 3. Push the project to main. The included workflow builds and deploys dist. Relative asset paths support repository subdirectories. Run the workflow again after changing the URL. Use the dashboard refresh button to see sheet edits immediately.
+
+### Monthly reports and submission history
+
+Open **More → Monthly report** for estimates, records and month comparisons. **Calendar → Heatmap** shows the year by category. Under **Insights → Merchants**, choose **Compare merchants** to compare up to three merchants within a period. Hold a supported summary metric or press Shift + Enter to see the formula.
+
+The header information button shows cache and refresh details. To optionally retain submission history in the API, repeat these steps for each profile’s separate Apps Script project.
+
+1. Add the contents of [SubmissionHistory.gs](apps-script/SubmissionHistory.gs) as a new script file in the existing project. Keep the current expense and configuration handlers.
+2. In the existing `doPost`, insert `recordSubmissionHistory(type, results);` after `SpreadsheetApp.flush();`, before the single-result return and while the script lock is held.
+3. Include `submissionHistory: recentSubmissionHistory(),` in every successful `allExpenses` response, including the empty response. Keep the existing read permission check.
+4. Deploy a new version of the existing deployment, then refresh expenses in Settings.
+
+The helper retains the latest 30 processed batches per script project. It saves the time, action, batch size and success count. Anyone who can read the API can see these summaries. History starts after deployment. Existing purchases cannot reconstruct past edits and deletions.
+
+### Financial Wrapped and shortcuts
+
+Open **More → Financial Wrapped** or use the desktop sidebar. Choose a year or month, then swipe, select a progress segment or use the arrow keys within the story. Wrapped uses the active profile’s full period, independent of Overview filters. Streaks cover the dates between the first and last recorded purchases. The card ranking uses estimated issuer rewards only where a split is available. Spending styles are descriptive patterns based on your recorded purchases.
+
+**Share card** creates a PNG in the browser. It excludes names, payment sources, merchants and notes. Amounts are off by default. The image still includes the period, purchase count, no-spend streak and spending style. Use Download if device sharing is unavailable.
+
+Press **Ctrl/⌘ + K** to search pages and actions. Use the arrow keys and Enter to run an action. In Overview, open **Spending trend → Focus** to zoom the trend with a pinch or the zoom controls. Touch feedback and animations respect the device’s reduced-motion setting.
+
+### Visual reports
+
+Choose **Visual reports** in the sidebar or More menu. Open it from Analytics to carry over the selected period and filters. Focus expands the chart in the browser. Select a chart label to inspect the total or use the list to reach smaller items.
+
+- **Flow** connects payment sources to categories and subcategories by gross spend. Each column shows up to five leading groups plus a combined remainder when there are more than six. A selected flow highlights the corresponding portion of connected ribbons.
+- **Treemap** sizes tiles by gross spend. Select a category and choose Explore subcategories to see its breakdown.
+- **Race** ranks each month independently, including gaps between recorded months. Play or use the slider to change months.
+- **Cashback** accumulates recorded cashback on purchase dates, including merchant bonuses. Refunds and Paid Back are excluded.
+- **Merchants** sizes circles by spend at named merchants. The list includes smaller merchants beyond the first 15.
+- **Calendar** shows daily gross, net or cashback with month navigation. Select a day to review purchases.
+
+The charts run locally using the active profile. Hiding amounts also hides these reports.
+
+### Interaction shortcuts
+
+- Press `?` for keyboard shortcuts, `Q` for quick actions, `P` to toggle amount privacy and `Ctrl/Cmd + K` to search.
+- In Activity, swipe left to edit an eligible transaction, swipe right for actions or hold to select multiple transactions. Swiping alone never submits a change.
+- Open a spending breakdown to inspect matching transactions. Choose the full Activity view for additional filters.
+- The 3M and 6M ranges include the latest recorded month and end on the latest transaction date. YTD starts on January 1 of that year.
+- Drag the desktop sidebar edge to resize it or double-click to reset. On a keyboard, focus the edge and use the arrow keys.

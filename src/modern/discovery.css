@@ -195,3 +195,7 @@
   .gc .gc-head .gc-toolbar .gc-tools {justify-content:space-between}
 }
 html:has(.gc.redesign-shell) {overscroll-behavior-y:contain}
+@media(prefers-reduced-motion:no-preference){
+  .gc .ds-days button {transition:background-color .38s var(--delay),color .32s var(--delay),scale .16s}
+  .gc .hm-days button {transition:background-color .4s,color .3s}
+}

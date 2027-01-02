@@ -46,3 +46,18 @@ export function CashbackSummary({ total }) {
     {total.unsplit > 0 && <div>Unsplit cashback <b>{format(total.unsplit)}</b></div>}
   </div>;
 }
+
+export function TransactionDetail({item}) {
+  const {format}=useMoney();
+  const {row}=item;
+  return <div className="tx-detail unified-detail">
+    <div>Category<strong>{[row.category,row.subType].filter(Boolean).join(" · ")}</strong></div>
+    <div>Notes<strong>{row.notes || row.description || "—"}</strong></div>
+    <div>Payment<strong>{row.payment}</strong></div>
+    <div>Gross spend<strong>{format(item.spend)}</strong></div>
+    <div>Cashback<strong>{format(item.cashback)}</strong></div>
+    <div>Refunds<strong>{format(item.refunds)}</strong></div>
+    <div>Net spend<strong>{format(item.cashNet)}</strong></div>
+    <RewardSplit item={item}/>
+  </div>;
+}

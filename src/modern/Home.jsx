@@ -1,6 +1,6 @@
 import { yearWindow, comparableRows } from "../periods";
 import MerchantLink from "./MerchantLink";
-import { BackAmount, ReturnBreakdown, CashbackSummary } from "../TransactionReturns";
+import { BackAmount, TransactionDetail, CashbackSummary } from "../TransactionReturns";
 import RowSummary from "./RowActions";
 import MonthlyStory from "./MonthlyStory";
 import { useState } from "react";
@@ -19,18 +19,26 @@ import {
 import { useMoney } from "../preferences";
 import { reportRows, breakdown, summarize, transaction } from "../analytics";
 import { monthLabel } from "../reports";
-import TransactionIcon from "../TransactionIcon";
+import {MerchantMark,Credits} from "./Inspect";
+import {Swipe} from "./Controls";
 import { BreakdownCard } from "../BreakdownCard";
 import { Sheet, Choice } from "./Controls";
 import walletArt from "./wallet-art.svg";
 import Charts from "./Charts";
-import { matchingCredits, periodRows, pace, monthsBack, recent, ledgerFilters, categoryChanges, recapMonth } from "./data";
+import { periodRows, pace, monthsBack, recent, ledgerFilters, categoryChanges, recapMonth } from "./data";
 
 const sections = ["Monthly recap", "Charts", "Breakdowns", "Transactions"];
 const metrics = { cashNet: "Net spend", spend: "Gross spend", cashback: "Cashback", refunds: "Refunds", paidBack: "Paid Back" };
 const icons = { cashNet: Receipt, spend: Wallet, cashback: Gift, refunds: Undo2, paidBack: HandCoins };
-function SummaryCards({totals,open}) {
-  const {percent, hidden} = useMoney();
+function MiniTrend({values}){
+  const high=Math.max(...values,1);
+  const points=values.map((value,i)=>[i*20,22-20*value/high].join(",")).join(" ");
+  return <svg className="ux-spark" viewBox="0 0 100 24" aria-hidden="true" preserveAspectRatio="none">
+    <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" points={points} pathLength="1"/>
+  </svg>;
+}
+function SummaryCards({totals,open,series}) {
+  const {percent, hidden,format} = useMoney();
   return (
     <div className="totals-row">
       {Object.entries(metrics)
@@ -38,7 +46,7 @@ function SummaryCards({totals,open}) {
         .map(([k, label]) => {
           const Icon = icons[k];
           return (
-            <button key={k} data-metric={k} onClick={() => open(k)}>
+            <button key={k} title={series?.length&&!hidden?series.map(m=>monthLabel(m.month)+" · "+format(m[k]||0)).join("\n"):undefined} data-metric={k} data-formula={label} onClick={() => open(k)}>
               <i>
                 <Icon size={19} />
               </i>
@@ -47,6 +55,7 @@ function SummaryCards({totals,open}) {
                 {k === "cashback" && !hidden && <em>{percent(totals.cashback, totals.spend)}</em>}
               </span>
               <b><Amount value={totals[k]} /></b>
+              {!hidden && series && <MiniTrend key={series.at(-1)?.month} values={series.map(m=>m[k]||0)}/>}
               <ArrowUpRight size={16} />
             </button>
           );
@@ -70,8 +79,8 @@ function Activity({ rows, filtered, open, go, title = "Transactions" }) {
         const t = transaction(r);
         return (
           <details key={r.txnId || i}>
-            <RowSummary row={r} open={params=>go("Transactions",params)} className="gc-entry">
-              <TransactionIcon row={r} />
+            <RowSummary previewRows={rows} row={r} open={params=>go("Transactions",params)} className="gc-entry">
+              <MerchantMark row={r} />
               <span>
                 <b>{r.merchant || r.description}</b>
                 <small>
@@ -79,15 +88,13 @@ function Activity({ rows, filtered, open, go, title = "Transactions" }) {
                 </small>
               </span>
               <span>
-                <b>{format(t.spend)}</b>
+                <b><Amount value={t.spend}/></b>
                 <small><BackAmount item={t}/></small>
                 <small>Net {format(t.cashNet)}</small>
               </span>
             </RowSummary>
-            <div className="gc-details">
-              {r.category} · {r.subType} · {r.payment}
-              <p>{r.notes || r.description}</p>
-              <ReturnBreakdown item={t}/>
+            <Credits item={t}/><TransactionDetail item={t}/>
+            <div className="gc-tools">
               <MerchantLink row={r}/>
             </div>
           </details>
@@ -102,25 +109,32 @@ function Activity({ rows, filtered, open, go, title = "Transactions" }) {
   );
 }
 export default function Home({ rows, items, matching, credits, filters, go, update }) {
-  const [detail, inspect] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [groupBy, group] = useState(0);
   const { format, percent, hidden } = useMoney();
   const payments = periodRows(credits,filters);
   const history = reportRows(matching,credits);
   const period = reportRows(items,payments);
+  const [hero,chooseHero]=useState(0);
+  const modes=["cashNet","spend","savings"];
+  const step=delta=>chooseHero(i=>(i+delta+modes.length)%modes.length);
   const totals = summarize(period),
-    key = "cashNet",
+    key = modes[hero],
     month = filters.month || (filters.year ? items[0] : rows[0])?.date.slice(0, 7);
   const recap = recapMonth(filters.month || items[0]?.date.slice(0, 7), rows[0]?.date);
   const series = monthsBack(history, month),
-    trend = pace(history, month, rows[0]?.date, key);
+    trend = key==="savings"?null:pace(history, month, rows[0]?.date, key);
   const yoy = yearWindow(filters.month || filters.year, rows.at(-1)?.date, rows[0]?.date);
   const prior = yoy && summarize(comparableRows(history,yoy.previousStart,yoy.previousEnd));
   const current = yoy && summarize(comparableRows(history,yoy.start,yoy.end));
   const filtered = Object.keys(filters).some(k => k !== "year" && filters[k]);
   const sources = breakdown(items, "payment");
   const drill = (extra) => go("Transactions", ledgerFilters(filters, extra));
-  const open = (k) => k === "paidBack" ? go("Paid Back") :
+  function inspect(next){
+    if(next?.criteria)drill(next.criteria);
+    else setDetail(next);
+  }
+  const open = (k) => k==="savings" ? inspect({savings:true}) : k === "paidBack" ? go("Paid Back") :
     drill({
       explicit: true,
       status: k === "cashback" ? "earned" : k === "refunds" ? "refunds" : "all",
@@ -137,16 +151,6 @@ export default function Home({ rows, items, matching, credits, filters, go, upda
     ],
   ];
   const [icon, title, list, field] = groups[groupBy];
-  const detailRows = detail?.criteria
-    ? items.filter((r) =>
-        Object.entries(detail.criteria).every(([k, values]) =>
-          k === "status"
-            ? values !== "earned" || r.cashback > 0
-            : values.includes(!r[k] || r[k] === "—" ? "Unspecified" : r[k]),
-        ),
-      )
-    : [];
-  const detailTotal = summarize(detailRows, matchingCredits(payments, detail?.criteria || {}));
   const blocks = {
     "Monthly recap": <MonthlyStory key={recap} rows={history} month={recap} {...{go,drill}}/>,
     Charts: <Charts {...{ items, matching:history, series, go, drill, inspect, paidBack:totals.paidBack }} asOf={rows[0]?.date} />,
@@ -187,7 +191,7 @@ export default function Home({ rows, items, matching, credits, filters, go, upda
         key={JSON.stringify(filters)}
         rows={filtered ? items : recent(items, items[0]?.date)}
         filtered={filtered || !!filters.year}
-        open={() => drill({})}
+        open={() => go("Transactions",ledgerFilters(filters),true)}
       />
     ),
   };
@@ -205,7 +209,11 @@ export default function Home({ rows, items, matching, credits, filters, go, upda
         </section>
       ) : !items.length ? (
         <section className="gc-box">
-          No matching expenses.{" "}
+          <h2>No matching expenses</h2>
+          {rows.some(r=>!filters.month||r.date.slice(0,7)<filters.month)&&<button className="ds-action" onClick={()=>{
+            const previous=rows.find(r=>!filters.month||r.date.slice(0,7)<filters.month).date;
+            update({year:previous.slice(0,4),month:previous.slice(0,7)});
+          }}>{filters.month?"Previous month with activity":"Latest month"}</button>}
           <button onClick={() => update(Object.fromEntries(Object.keys(filters).map((k) => [k, ""])))}>
             Clear filters
           </button>
@@ -213,15 +221,16 @@ export default function Home({ rows, items, matching, credits, filters, go, upda
       ) : (
         <>
           <section className="vista">
-            <div className="vista-art">
+            <Swipe className="vista-art" left={()=>step(1)} right={()=>step(-1)}>
               <img className="wallet-art" src={walletArt} alt="" width="480" height="300" />
               <div className="vista-copy">
-                <button className="vista-total" onClick={() => open(key)}>
+                <button className="vista-total" data-formula={metrics[key]||"Savings"} onClick={() => open(key)}>
                   <span>
-                    {metrics[key]} <ArrowUpRight size={16} />
+                    {metrics[key]||"Savings"} <ArrowUpRight size={16} />
                   </span>
-                  <Amount value={totals[key]} />
+                  <Amount value={key==="savings"?totals.cashback+totals.refunds:totals[key]} />
                 </button>
+                <div className="ux-dots">{modes.map((mode,i)=><button key={mode} aria-label={"Show "+(metrics[mode]||"savings")} aria-pressed={i===hero} onClick={()=>chooseHero(i)}><i/></button>)}</div>
                 <button className="vista-count" onClick={() => open("spend")}>
                   {totals.count.toLocaleString("en-IN")} {totals.count === 1 ? "transaction" : "transactions"}
                   <ChevronRight size={14} />
@@ -251,33 +260,18 @@ export default function Home({ rows, items, matching, credits, filters, go, upda
                   </button>
                 )}
               </div>
-            </div>
-            <SummaryCards totals={totals} open={open}/>
+            </Swipe>
+            <SummaryCards totals={totals} open={open} series={series}/>
           </section>
           {detail && (
-            <Sheet title={detail.compare ? "What changed" : detail.name} close={() => inspect(null)}>
-              {detail.compare && trend ? (
-                <Drivers {...{ trend, month, matching:history }} metric={key} open={(params) => drill(params)} />
-              ) : (
-                <div className="detail-sheet">
-                  <small>
-                    {filters.month ? monthLabel(filters.month) : filters.year || "All time"} · {detailTotal.count}{" "}
-                    transactions
-                  </small>
-                  <h2>{format(detailTotal.cashNet)} net</h2>
-                  <p>
-                    {format(detailTotal.spend)} gross · {format(detailTotal.cashback)} cashback ·{" "}
-                    {format(detailTotal.refunds)} refunds
-                    {!!detailTotal.paidBack && <> · {format(detailTotal.paidBack)} Paid Back</>}
-                  </p>
-                  <CashbackSummary total={detailTotal}/>
-                  <Activity go={go}
-                    rows={detailRows}
-                    filtered
-                    title="Purchases"
-                    open={() => drill(detail.criteria)}
-                  />
-                </div>
+            <Sheet title={detail.compare ? "What changed" : detail.savings?"Savings":detail.name} close={() => inspect(null)}>
+              {detail.savings ? <div className="detail-sheet gc-form">
+                <strong>{format(totals.cashback+totals.refunds)} returned</strong>
+                <button className="ds-action" onClick={()=>open("cashback")}>Cashback · {format(totals.cashback)}</button>
+                <button className="ds-action" onClick={()=>open("refunds")}>Refunds · {format(totals.refunds)}</button>
+                <small>Paid Back is tracked separately.</small>
+              </div> : trend && (
+                <Drivers {...{ trend, month, matching:history }} metric={key} open={params=>drill(params)} />
               )}
             </Sheet>
           )}

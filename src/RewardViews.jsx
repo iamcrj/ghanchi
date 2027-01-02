@@ -9,7 +9,7 @@ import { monthLabel } from "./reports";
 import { Modern } from "./modern/context";
 import { Choice as ModernChoice, Sheet } from "./modern/Controls";
 import TransactionIcon from "./TransactionIcon";
-import { BackAmount, ReturnBreakdown } from "./TransactionReturns";
+import { BackAmount, TransactionDetail } from "./TransactionReturns";
 import "./Rewards.css";
 
 function Choice(props) {
@@ -41,10 +41,8 @@ function Purchase({row,metric}) {
       <ChevronDown/>
     </button>
     {open && <div className="rw-expanded">
-      <div>{row.category} · {row.subType || "Unspecified"}</div>
-      {row.notes && row.notes!==row.merchant && <small>{row.notes}</small>}
-      <strong><BackAmount item={item}/> · Net {format(item.cashNet)}</strong>
-      <ReturnBreakdown item={item}/>
+      <strong><BackAmount item={item}/></strong>
+      <TransactionDetail item={item}/>
       <MerchantLink row={row}/>
       {!row.reward && item.cashback>0 && <small>Unsplit cashback · No card rate supplied</small>}
     </div>}

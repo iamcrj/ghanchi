@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  HandCoins, ChevronDown, UsersRound, LockKeyhole, Columns2, Calculator, CreditCard, CalendarRange, Zap, CirclePlus,
+  ChartNetwork, Sparkles, FileChartColumn, HandCoins, ChevronDown, UsersRound, LockKeyhole, Columns2, Calculator, CreditCard, CalendarRange, Zap, CirclePlus,
   LayoutDashboard,
   WalletCards,
   ArrowLeftRight,
@@ -32,7 +32,8 @@ import ExpenseBatch from "../ExpenseBatch";
 import { allowedAction } from "../batchRequests";
 import { format, monthOf, summarize, transaction } from "../analytics";
 import PeriodPicker from "./PeriodPicker";
-import { asFilters, defaultPeriod } from "../periods";
+import { reportPeriod } from "../insightStats";
+import { asFilters, defaultPeriod, quickPeriod } from "../periods";
 import { amountInPaise, dimensions, initial } from "../explorer";
 import RefreshChanges from "./RefreshChanges";
 import "./Exploration.css";
@@ -41,9 +42,20 @@ import PaidBack from "./PaidBack";
 import { matchingCredits, empty, subset, keys, filterOptions, changeFilter, periodRows, selectedValues, withSelections } from "./data";
 import { Sheet, Choice } from "./Controls";
 import Home from "./Home";
+import Amount from "./Amount";
 import "@fontsource-variable/inter";
 
 import "./discovery.css";
+import "./reports.css";
+import "./interactions.css";
+import "./ux.css";
+import Inspect from "./Inspect";
+import {WorkspaceKeys, RailHandle, PullProgress, Shortcuts} from "./WorkspaceTools";
+import {tapFeedback} from "./feedback";
+import MetricHelp from "./MetricHelp";
+const VisualReports=lazy(()=>import("./VisualReports.jsx"));
+const Wrapped = lazy(()=>import("./Wrapped.jsx"));
+const MonthlyReport = lazy(()=>import("./MonthlyReport"));
 const Calendar = lazy(()=>import("./Calendar.jsx"));
 const Planner = lazy(()=>import("./Planner.jsx"));
 const Compare = lazy(() => import("./Compare.jsx"));
@@ -64,12 +76,15 @@ const pages = {
   Insights: Lightbulb,
   More: Ellipsis,
   Analytics: ChartNoAxesCombined,
+  "Visual reports": ChartNetwork,
   Calendar: CalendarRange,
   Simulator: Calculator,
   "Card assistant": CreditCard,
   Compare: Columns2,
   Recurring: CalendarClock,
+  "Monthly report": FileChartColumn,
   "Year recap": CalendarDays,
+  "Financial Wrapped": Sparkles,
   "Advanced reports": Table2,
   "Paid Back": HandCoins,
   Settings: Gear,
@@ -77,17 +92,26 @@ const pages = {
 const names = Object.keys(pages),
   slug = (name) => name.toLowerCase().replaceAll(" ", "-");
 const route = () => names.find((n) => "#/" + slug(n) === location.hash);
-function ReportPeriod({rows, filters, update}) {
+function ReportPeriod({rows, filters, update, rolling=false, analyticsRange}) {
   const months = [...new Set(subset(rows, filters).map(monthOf))];
   return <PeriodPicker months={months} value={filters.month || filters.year}
-    change={period=>update({...filters,...asFilters(period)})}/>;
+    windowLabel={filters.window?.label} range={analyticsRange || (rolling && rows.length ? key=>{
+      const {start,end}=quickPeriod(key,rows[0].date);
+      update({...filters,...asFilters(""),window:{start,end,label:key.toUpperCase()}});
+    }:null)}
+    change={period=>update({...filters,window:null,...asFilters(period)})}/>;
 }
 
-function Finder({ rows, go, close, visited, recent, apply }) {
+function Finder({ rows, go, close, visited, recent, apply, actions }) {
   const [q, set] = useState("");
   const {hidden} = useMoney();
   const text = q.trim().toLowerCase();
-  const results = names.filter((n) => n.toLowerCase().includes(text)).map((n) => [n, () => go(n)]);
+  const [cursor,highlight]=useState(0);
+  const list=useRef(null);
+  const results = [
+    ...actions.filter(([name])=>name.toLowerCase().includes(text)),
+    ...names.filter(n=>n.toLowerCase().includes(text)).map(n=>[n,()=>go(n),pages[n]])
+  ];
   if (text) {
     const amount = amountInPaise(text);
     if (amount !== null && !hidden) {
@@ -117,11 +141,20 @@ function Finder({ rows, go, close, visited, recent, apply }) {
       <input
         type="search"
         aria-label="Search pages or expenses"
-        placeholder="Amount, merchant, category or page"
+        placeholder="Action, page, merchant or amount"
+        role="combobox" aria-expanded="true" aria-controls="finder-results"
+        aria-activedescendant={results[cursor]?"finder-"+cursor:undefined}
         value={q}
-        onChange={(e) => set(e.target.value)}
+        onChange={(e) => {highlight(0);set(e.target.value);list.current.scrollTop=0}}
         onKeyDown={(e) => {
-          if (e.key === "Enter") results[0]?.[1]();
+          if(e.nativeEvent.isComposing)return;
+          if(e.key==="Enter"){e.preventDefault();results[cursor]?.[1]()}
+          if(e.key==="ArrowDown" || e.key==="ArrowUp"){
+            e.preventDefault();
+            const next=(cursor+(e.key==="ArrowDown"?1:-1)+results.length)%results.length;
+            highlight(next);
+            list.current.children[next]?.scrollIntoView({block:"nearest"});
+          }
         }}
       />
       {!text && visited.length > 0 && (
@@ -134,10 +167,10 @@ function Finder({ rows, go, close, visited, recent, apply }) {
           ))}
         </div>
       )}
-      <div className="gc-options">
-        {results.map(([name, open]) => (
-          <button key={name} onClick={open}>
-            {name}
+      <div className="gc-options finder-list" role="listbox" aria-label="Actions and results" id="finder-results" ref={list}>
+        {results.map(([name, open, Icon=Search],i) => (
+          <button role="option" aria-selected={cursor===i} id={"finder-"+i} key={name} onClick={open}>
+            <Icon size={17}/><span>{name}</span>
           </button>
         ))}
       </div>
@@ -145,16 +178,18 @@ function Finder({ rows, go, close, visited, recent, apply }) {
   );
 }
 
-function OverviewFilters({rows,paidBack,filters,update,close,comparing}) {
+function OverviewFilters({rows,paidBack,filters,update,close,comparing,visual,recentFilters}) {
   const [draft,set]=useState(filters);
   const {format}=useMoney();
   const scoped=comparing ? rows : periodRows(rows,draft);
   const summary=summarize(subset(scoped,draft),periodRows(matchingCredits(paidBack,draft),draft));
   const selected=selectedValues(draft);
-  return <Sheet title={comparing?"Comparison filters":"Filter overview"} close={close}>
+  return <Sheet title={comparing?"Comparison filters":visual?"Visual report filters":"Filter overview"} close={close}>
     <div className="af-sheet overview-sheet">
-      {comparing ? <small>Selections apply to both periods.</small> :
-        <ReportPeriod rows={rows} filters={draft} update={set}/>}
+      {draft.dates?<small>{draft.dates.join(" – ")}</small>:comparing ? <small>Selections apply to both periods.</small> :
+        <ReportPeriod rows={rows} filters={draft} update={set} rolling={!visual}/>}
+      {!comparing && !draft.dates && !!recentFilters.length && <div className="ux-recent"><small>Recent filters</small>{recentFilters.map((f,i)=>
+        <button type="button" key={i} onClick={()=>set(f)}>{[f.window?.label||f.month||f.year||"All time",...Object.values(selectedValues(f)).flat()].join(" · ")}</button>)}</div>}
       <DimensionFields rows={scoped} f={{...initial,...selected}} set={values=>set(withSelections(draft,values))}/>
     </div>
     <div className="af-footer">
@@ -204,7 +239,7 @@ function FilterPanel({ rows, filters, update, close }) {
   );
 }
 
-function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
+function Toolbar({ rows, filters: f, update, open, rolling, chipsOnly = false }) {
   const selected=selectedValues(f);
   const active=keys.flatMap(k=>selected[k].map(value=>[k,value]));
   if (chipsOnly)
@@ -221,7 +256,7 @@ function Toolbar({ rows, filters: f, update, open, chipsOnly = false }) {
     ) : null;
   return (
     <div className="gc-tools">
-      <ReportPeriod rows={rows} filters={f} update={update}/>
+      <ReportPeriod rows={rows} filters={f} update={update} rolling={rolling}/>
       <button className="gc-chip" aria-label="Filters" data-active={active.length>0 || undefined} onClick={open}>
         <SlidersHorizontal size={16} />
         <span className="filter-label">Filters</span>{active.length || ""}
@@ -262,9 +297,9 @@ function ReportView({active,children}) {
 }
 
 function PagePreview({view}) {
-  return <div className="gc-preview" role="status" aria-label={"Loading "+view}>
+  return <div className="gc-preview" data-view={view} role="status" aria-label={"Loading "+view}>
     <i/>
-    {[0,1].map(n=><div key={n} aria-hidden="true">
+    {Array.from({length:["Overview","Analytics","Cards"].includes(view)?4:2},(_,n)=><div key={n} aria-hidden="true">
       <i/><i/><i/><i/>
     </div>)}
   </div>;
@@ -292,6 +327,14 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
   const [target, setTarget] = useState(null);
   const [undo,setUndo] = useState(null);
   const gesture = useRef(null);
+  const sourceCard=useRef(null);
+  const tabSwipe = useRef(null);
+  const [recentFilters,saveFilters]=useState([]);
+  const [recentActivity,saveActivity]=useState([]);
+  function track(list,save,value){
+    const id=JSON.stringify(value);
+    save([value,...list.filter(f=>JSON.stringify(f)!==id)].slice(0,3));
+  }
   function rememberItem(name,params,label) {
     setRecent(prev=>[{name,params,label},...prev.filter(x=>x.name!==name||x.label!==label)].slice(0,4));
   }
@@ -304,12 +347,19 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
   const scroll = useRef({}),
     pull = useRef(null),
     pending = useRef(false);
+  useLayoutEffect(()=>{
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      document.querySelector(".gc-page")?.animate?.([{opacity:.45,translate:"0 6px"},{opacity:1,translate:"0 0"}],
+        {duration:230,easing:"ease-out"});
+  },[view]);
   const months = [...new Set(rows.map(monthOf))];
   const preferred = defaultPeriod(months, preference);
   const defaults = {...empty,...asFilters(preferred)};
-  const filters = ["Overview","Analytics","Advanced reports","Compare"].includes(view)
+  const filters = view==="Visual reports" ? pagesState[view] || {...empty,year:""} : ["Overview","Analytics","Advanced reports","Compare"].includes(view)
     ? pagesState[view] || (view==="Compare" ? empty : defaults) : empty;
   const analytics = pagesState.Analytics || defaults;
+  const homeFilters=pagesState.Overview||defaults;
+  const homeMatching=subset(rows,homeFilters);
   const matching = subset(rows, filters);
   const credits = matchingCredits(paidBack,filters);
   const items = periodRows(matching, filters);
@@ -323,7 +373,30 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
     if (view==="Analytics" && (next.month!==filters.month || next.year!==filters.year)) rememberPage("range",null);
     set(next);
   }
-  function go(name, params) {
+  function go(name, params, direct=false) {
+    if(name==="Transactions" && params && !direct && panel!=="find" && view!=="Transactions"){
+      show({inspect:params,origin:sourceCard.current});
+      sourceCard.current=null;
+      return;
+    }
+    if(name==="Visual reports" && view==="Analytics"){
+      const range=pagesState.range;
+      const dates=latest && range?.mode && reportPeriod(range.mode,rows.at(-1).date,latest,range.custom);
+      rememberPage(name,dates?{...analytics,year:"",month:"",dates}:analytics);
+      scroll.current[name]=0;
+    }
+    if (name==="Financial Wrapped" && params?.period) {
+      rememberPage(name,{period:params.period,index:0});
+      scroll.current[name]=0;
+    }
+    if (name==="Monthly report" && params?.month) {
+      rememberPage(name,params.month);
+      scroll.current[name]=0;
+    }
+    if (name==="Insights" && params?.tab) {
+      rememberPage(name,{...pagesState.Insights,tab:params.tab,[params.tab]:params.month});
+      scroll.current[name]=0;
+    }
     if (name==="Year recap" && params?.year) rememberPage("Year recap",params.year);
     if (name==="Compare" && params?.ranges) {
       rememberComparison({anchor:params.anchor,mode:"custom",metric:params.metric || "spend",field:"category",ranges:params.ranges});
@@ -331,7 +404,7 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
     }
     if ((name==="Cards" && params?.source) || (name==="Insights" && params?.merchant)) {
       if (name==="Cards") selectCard(prev=>({id:prev.id+1,source:params.source}));
-      if (name==="Insights") rememberPage("Insights",{...pagesState.Insights,tab:"Merchants",merchant:params.merchant,Merchants:""});
+      if (name==="Insights") rememberPage("Insights",{...pagesState.Insights,tab:"Merchants",merchant:params.merchant,Merchants:params.month || ""});
       setTarget({params});
       rememberItem(name,params,params.source||params.merchant);
       scroll.current[name]=0;
@@ -339,11 +412,11 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
     show("");
     if (name === "Transactions" && params) {
       rememberActivity(null);
-      select((d) => ({ id: d.id + 1, params }));
+      select((d) => ({ id: d.id + 1, params, origin:view }));
       scroll.current[name] = 0;
     }
     if (view === name) {
-      window.scrollTo(0, 0);
+      window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth"});
       return;
     }
     scroll.current[view] = window.scrollY;
@@ -363,11 +436,18 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
     const observer = new ResizeObserver(() => {
       if (!document.querySelector(".gc-page")?.getClientRects().length) return;
       if (window.scrollY !== target) window.scrollTo(0, target);
-      observer.disconnect();
+      if (Math.abs(window.scrollY-target)<2) observer.disconnect();
     });
     observer.observe(document.querySelector(".gc-main"));
     document.title = view + " · GhanChi";
-    return () => observer.disconnect();
+    const stop=()=>observer.disconnect();
+    const timer=setTimeout(stop,1800);
+    for(const type of ["pointerdown","wheel","keydown"]) window.addEventListener(type,stop,{once:true});
+    return () => {
+      clearTimeout(timer);
+      stop();
+      for(const type of ["pointerdown","wheel","keydown"]) window.removeEventListener(type,stop);
+    };
   }, [view]);
   useEffect(() => {
     if (!route()) history.replaceState(null, "", "#/" + slug(view));
@@ -379,7 +459,7 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
     }
     function key(e) {
       if (
-        !document.querySelector("dialog[open]") &&
+        !document.querySelector("dialog[open]:not(.vis-panel), .vis-panel:modal") &&
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === "k"
       ) {
@@ -408,7 +488,8 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
       return () => clearTimeout(timer);
     }
   }, [toast]);
-  const tools = <Toolbar rows={rows} filters={filters} update={updateFilters} open={() => show("filters")} />;
+  const inRange=r=>!filters.dates || (r.date>=filters.dates[0] && r.date<=filters.dates[1]);
+  const tools = <Toolbar rolling={view==="Overview"} rows={rows} filters={filters} update={updateFilters} open={() => show("filters")} />;
   function refreshFromDashboard() {
     if (!onRefresh()) notify("Refreshed recently");
   }
@@ -481,14 +562,34 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
       <MotionConfig reducedMotion="user">
         <div
           data-palette={palette}
+          data-private={settings.hidden}
+          onClickCapture={e=>{
+            sourceCard.current=e.target.closest(".vista-total,.totals-row button,.gc-box button,.ds-row,.vis-link")?.getBoundingClientRect();
+            if(e.target.closest(".gc-dock button,.gc-options button,.wrap-nav button,.gc-segments button,.gc-head button,.eb-btn.primary"))tapFeedback();
+          }}
           className={"redesign-shell gc" + (collapsed ? " collapsed" : "") + (compact ? " compact" : "")}
           onTouchStart={(e) => {
+            const tabs=e.target.closest(".si-tabs,.card-views,.an-tabs,.tx-modes,.pref-tabs,.vis-tabs,.hm-tabs,.gc-dock");
+            tabSwipe.current=tabs && e.touches.length===1?{tabs,x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+            if(e.target.closest("dialog:modal, .zoom-plot")){pull.current=null;gesture.current=null;return}
             pull.current = e.touches.length===1 && window.scrollY===0 && !panel ? e.touches[0] : null;
             gesture.current = e.touches.length===2 ? {time:e.timeStamp} : null;
           }}
           onTouchMove={()=>{gesture.current=null}}
-          onTouchCancel={()=>{gesture.current=null;pull.current=null}}
+          onTouchCancel={()=>{gesture.current=null;pull.current=null;tabSwipe.current=null}}
           onTouchEnd={(e) => {
+            const swipe=tabSwipe.current;
+            tabSwipe.current=null;
+            if(swipe){
+              const dx=e.changedTouches[0].clientX-swipe.x;
+              if(Math.abs(dx)>60 && Math.abs(dx)>2*Math.abs(e.changedTouches[0].clientY-swipe.y)){
+                const buttons=[...swipe.tabs.querySelectorAll("button:not(.ds-dock-action)")];
+                const at=buttons.findIndex(b=>b.matches("[aria-current=page],[aria-pressed=true]"));
+                if(at>=0)buttons[at+(dx<0?1:-1)]?.click();
+                pull.current=null;
+                return;
+              }
+            }
             if(gesture.current && e.timeStamp-gesture.current.time<400 && !settings.hidden) {
               settings.saveHidden(true);
               notify("Amounts hidden");
@@ -500,12 +601,15 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
               a &&
               b.clientY - a.clientY > 110 &&
               Math.abs(b.clientX - a.clientX) < 45 &&
-              !document.querySelector("dialog[open]")
+              !document.querySelector("dialog[open]:not(.vis-panel), .vis-panel:modal")
             )
               refreshFromDashboard();
             pull.current = null;
           }}
         >
+          <WorkspaceKeys {...{go,show,settings}}/>
+          <RailHandle/>
+          <PullProgress/>
           <aside>
             <div className="rail-brand">
               <div className="redesign-brand">{logo}<span>GhanChi</span></div>
@@ -526,7 +630,7 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
               <small>Workspace</small>
               {["Overview", "Transactions", "Cards", "Recurring", "Paid Back"].map((n) => link(n))}
               <small>Explore</small>
-              {["Analytics", "Compare", "Calendar", "Insights", "Simulator", "Year recap", "Advanced reports"].map((n) => link(n))}
+              {["Analytics", "Visual reports", "Compare", "Calendar", "Insights", "Simulator", "Monthly report", "Year recap", "Financial Wrapped", "Advanced reports"].map((n) => link(n))}
               <div className="rail-bottom">{link("Settings")}</div>
             </nav>
           </aside>
@@ -535,6 +639,10 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
             <button className="ds-dock-action" aria-label="Quick actions" onClick={()=>show("quick")}><Zap size={19}/></button>
           </nav>
           <main className="gc-main">
+            <MetricHelp/>
+            {panel==="keys" && <Shortcuts {...{go,close}}/>}
+            {panel.inspect && <Inspect {...{rows,paidBack,go,close}} params={panel.inspect} origin={panel.origin}
+              open={()=>go("Transactions",panel.inspect,true)}/>}
             <div className="gc-head" data-view={view}>
               <button className="redesign-brand profile-mobile" {...profileTrigger}>
                 {logo}
@@ -608,9 +716,18 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                 {savedAt && <p>Last refreshed {new Date(savedAt).toLocaleString("en-IN")}</p>}
               </Sheet>
             )}
-            {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} apply={v=>{rememberPage("Overview",{...v,year:""});go("Overview");window.scrollTo(0,0)}} />}
-            {panel === "filters" && (view==="Overview" || view==="Compare"
-              ? <OverviewFilters paidBack={paidBack} comparing={view==="Compare"} rows={rows} filters={filters} update={updateFilters} close={close}/>
+            {panel === "find" && <Finder {...{ rows, go, close, visited, recent }} actions={[
+              ...(!writeBlocked && !settings.hidden && allowedAction(configs,"add")?[["Add transactions",()=>show("add"),CirclePlus]]:[]),
+              ["Keyboard shortcuts",()=>show("keys"),Table2],
+              [settings.hidden?"Show amounts":"Hide amounts",()=>{settings.saveHidden(!settings.hidden);close()},settings.hidden?Eye:EyeOff],
+              ...(!loading?[["Switch expense view",()=>show({profileAnchor:[...document.querySelectorAll(".gc .profile-trigger,.gc .profile-mobile")].find(el=>el.getClientRects().length)}),UsersRound]]:[]),
+              ...(!loading && !offline?[["Refresh expenses",()=>{close();refreshFromDashboard()},RotateCw]]:[])
+            ]} apply={v=>{rememberPage("Overview",{...v,year:""});go("Overview");window.scrollTo(0,0)}} />}
+            {panel === "filters" && (view==="Overview" || view==="Compare" || view==="Visual reports"
+              ? <OverviewFilters recentFilters={view==="Overview"?recentFilters:[]} visual={view==="Visual reports"} paidBack={filters.dates?paidBack.filter(inRange):paidBack} comparing={view==="Compare"} rows={filters.dates?rows.filter(inRange):rows} filters={filters} update={v=>{
+                if(view==="Overview"&&keys.some(k=>v[k]))track(recentFilters,saveFilters,v);
+                updateFilters(v);
+              }} close={close}/>
               : <FilterPanel rows={rows} filters={filters} update={updateFilters} close={close}/>)}
             {loading && <><div className="gc-progress" role="status" aria-label="Refreshing expenses" /><div className="ds-loading" aria-hidden="true"><i/><i/><i/></div></>}
             {panel==="add" && <ExpenseBatch action="add" initial={[]} rows={rows} configs={configs}
@@ -620,7 +737,10 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                 {allowedAction(configs,"add") && <button disabled={writeBlocked || settings.hidden} onClick={()=>show("add")}>
                   <CirclePlus aria-hidden="true"/><span>Add transactions</span>
                 </button>}
-                {["Calendar","Compare","Card assistant","Simulator"].map(name=>{
+                {(["Overview","Analytics","Visual reports"].includes(view)) &&
+                  <button onClick={()=>show("filters")}><SlidersHorizontal/><span>Filter {view.toLowerCase()}</span></button>}
+                {view==="Transactions" && <button onClick={()=>go("Transactions",{period:"",explicit:true},true)}><RotateCw/><span>All transactions</span></button>}
+                {(view==="Cards"?["Card assistant","Simulator","Compare","Calendar"]:view==="Insights"?["Monthly report","Visual reports","Compare","Financial Wrapped"]:["Calendar","Compare","Card assistant","Simulator"]).map(name=>{
                   const Icon = pages[name];
                   return <button key={name} onClick={()=>go(name)}>
                     <Icon aria-hidden="true"/><span>{name}</span>
@@ -631,6 +751,7 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                   {settings.hidden ? <Eye aria-hidden="true"/> : <EyeOff aria-hidden="true"/>}
                   <span>{settings.hidden?"Show":"Hide"} amounts</span>
                 </button>
+                <button onClick={()=>show("keys")}><Table2/><span>Keyboard shortcuts</span></button>
                 <small>Tap with two fingers to hide amounts.</small>
               </div>
             </Sheet>}
@@ -651,22 +772,28 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
               </p>
             )}
             <Suspense fallback={<PagePreview view={view}/>}>
-              <div className="gc-page">
-                {view === "Overview" && (
+              <div className="gc-page" data-route={view}>
+                <ReportView active={view==="Overview"}>
                   <Home
-                    {...{ rows, items, matching, credits, filters, go }}
+                    rows={rows} items={periodRows(homeMatching,homeFilters)} matching={homeMatching}
+                    credits={matchingCredits(paidBack,homeFilters)} filters={homeFilters} go={go}
                     update={updateFilters}
                   />
-                )}
+                </ReportView>
+                {view==="Financial Wrapped" && <Wrapped rows={rows} credits={paidBack} go={go} state={pagesState[view]} remember={set}/>}
+                {view==="Monthly report" && <MonthlyReport rows={rows} credits={paidBack} months={months}
+                  selected={pagesState[view]} choose={set} go={go}/>}
                 {view==="Paid Back" && <PaidBack credits={paidBack}/>}
-                {view==="Calendar" && <Calendar paidBack={paidBack} {...{rows,cardDetails,go}} initial={pagesState.Calendar} remember={v=>rememberPage("Calendar",v)}/>}
+                {view==="Calendar" && <Calendar paidBack={paidBack} {...{rows,cardDetails,go}} initial={pagesState.Calendar} remember={set}/>}
                 {["Simulator","Card assistant"].includes(view) && <Planner {...{rows,cardDetails,months,go,paidBack}} assistant={view==="Card assistant"}/>}
                 {view === "More" && (
                   <div className="gc-box gc-more">
                     {names.slice(5).map((n) => link(n))}
                   </div>
                 )}
-                {view === "Transactions" && (
+                {view==="Transactions" && drill.origin && drill.origin!=="Transactions" &&
+                  <div className="mr-crumb"><button onClick={()=>go(drill.origin)}>{drill.origin}</button><ChevronRight size={14}/>Activity</div>}
+                <ReportView active={view==="Transactions"}>
                   <Transactions paidBack={paidBack}
                     rows={rows}
                     configs={configs}
@@ -676,11 +803,13 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                     defaultMonth=""
                     key={drill.id}
                     preset={activity || drill.params}
+                    recentActivity={recentActivity}
+                    recordActivity={v=>track(recentActivity,saveActivity,v)}
                     rememberActivity={rememberActivity}
                     go={go}
                     compact={compact}
                   />
-                )}
+                </ReportView>
                 <ReportView active={view==="Cards"}>
                   <Cards key={cardTarget.id} initialSource={cardTarget.source} rememberSource={source=>rememberItem("Cards",{source},source)} cardDetails={cardDetails} rows={rows} months={months} defaultMonth={pagesState.Cards ?? preferred} onPeriod={v=>rememberPage("Cards",v)} go={go} />
                 </ReportView>
@@ -688,11 +817,25 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                   ? <Compare credits={credits} comparison={comparison} remember={rememberComparison} months={months} rows={matching} filters={filters} latest={latest}
                       first={rows.at(-1).date} go={go} edit={()=>show("filters")}/>
                   : <p>No expenses yet.</p>)}
+                {view==="Visual reports" && <>
+                  {filters.dates?<div className="gc-tools">
+                    <button className="gc-chip" onClick={()=>set({...filters,dates:null})}>{filters.dates.join(" – ")} <X size={15}/></button>
+                    <button className="gc-chip" onClick={()=>show("filters")}><SlidersHorizontal size={16}/>Filters</button>
+                  </div>:tools}
+                  <Toolbar rows={rows} filters={filters} update={updateFilters} chipsOnly/>
+                  <VisualReports rows={items.filter(inRange)} credits={periodRows(credits,filters).filter(inRange)} filters={filters} go={go}
+                    tab={pagesState.visualTab} choose={v=>rememberPage("visualTab",v)}
+                    clear={()=>updateFilters({...empty,year:""})}/>
+                </>}
                 {view === "Analytics" && <div className="gc-tools">
                   {pagesState.range?.mode
                     ? <button className="gc-chip" onClick={()=>rememberPage("range",null)}>Choose year or month</button>
-                    : <ReportPeriod rows={rows} filters={filters} update={updateFilters}/>}
+                    : <ReportPeriod rows={rows} filters={filters} update={updateFilters} analyticsRange={key=>{
+                        const {start,end}=quickPeriod(key,latest);
+                        rememberPage("range",{mode:"custom",custom:[start<rows.at(-1).date?rows.at(-1).date:start,end]});
+                      }}/>}
                   <button className="gc-chip" onClick={()=>show("filters")}><SlidersHorizontal size={16}/>Filters</button>
+                  <button className="gc-chip" onClick={()=>go("Visual reports")}><ChartNetwork size={16}/>Visual reports</button>
                 </div>}
                 <ReportView active={view==="Analytics"}>
                   {latest ? (
@@ -712,11 +855,12 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                   )}
                 </ReportView>
                 {view === "Insights" && <Insights credits={paidBack} periods={pagesState.Insights} rememberPeriods={v=>rememberPage("Insights",v)} preferred={preferred} key={target?.params.merchant} initialMerchant={target?.params.merchant} rememberMerchant={merchant=>rememberItem("Insights",{merchant},merchant)} rows={rows} months={months} go={go} />}
-                {view === "Recurring" &&
-                  (latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>)}
+                <ReportView active={view==="Recurring"}>
+                  {latest ? <Recurring rows={rows} asOf={latest} modern /> : <p>No payments yet.</p>}
+                </ReportView>
                 {view === "Year recap" &&
                   (latest ? (
-                    <Recap credits={paidBack} rows={rows} initialYear={pagesState["Year recap"]} rememberYear={v=>rememberPage("Year recap",v)} />
+                    <Recap go={go} credits={paidBack} rows={rows} initialYear={pagesState["Year recap"]} rememberYear={v=>rememberPage("Year recap",v)} />
                   ) : (
                     <p>No expenses yet.</p>
                   ))}
@@ -738,6 +882,7 @@ export default function Dashboard({ paidBack=[], submissions, syncing, rows, con
                 aria-label="Back to top"
                 onClick={() => window.scrollTo(0, 0)}
               >
+                {view==="Overview" && <span>Net <Amount value={summarize(items,periodRows(credits,filters)).cashNet}/></span>}
                 <ArrowUp size={18} />
               </button>
             )}
